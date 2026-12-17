@@ -2,34 +2,20 @@
 
 # Nimbus4Linux
 
-Trasforma il tuo controller **Nimbus** (Bluetooth) in un controller virtuale
-Linux chiamato **Nimbus4Linux**, nascondendo il dispositivo fisico alle altre
-applicazioni (SDL, Steam, ecc.). Gira in background come servizio utente e
-mostra un'icona nella barra dei servizi (system tray).
+[Italiano](README.md) | [English](README.en.md)
+
+Trasforma il tuo controller **Steelseries Nimbus** (Bluetooth, Model GC-00004) in un controller virtuale Linux chiamato **Nimbus4Linux**, nascondendo il dispositivo fisico alle altre applicazioni (SDL, Steam, ecc.). Gira in background come servizio utente e mostra un'icona nella barra dei servizi (system tray).
+Il controller Nimbus lanciato nel 2015 nasce come dispositivo MFi, pertanto compatibile solo con dispositivi Apple. Questo progetto mira a rendere funzionante sotto Linux il controller.
 
 ## Come funziona
 
-1. **Individuazione** – Cerca tra i dispositivi HID quello con "Nimbus" nel
-   nome prodotto e apre il relativo `/dev/hidrawX`.
-2. **Cattura** – Legge i report HID grezzi dal nodo hidraw e li decodifica
-   automaticamente grazie al *HID report descriptor* del dispositivo
-   (`HIDIOCGRDESC`): pulsanti, assi analogici e hat switch vengono riconosciuti
-   senza hardcoded layout.
-3. **Nascondere il controller fisico** – Apre in modo esclusivo (`EVIOCGRAB`)
-   tutti i nodi `/dev/input/eventX` associati al Nimbus: SDL, Steam e le altre
-   applicazioni evdev non ricevono più i suoi eventi. In più la regola udev
-   azzera `ID_INPUT_JOYSTICK` sul dispositivo fisico, così SDL/Steam non lo
-   elencano proprio tra i controller (il nostro servizio apre i nodi
-   direttamente e non è influenzato).
-4. **Controller virtuale** – Crea un device `uinput` chiamato **Nimbus4Linux**
-   con le stesse capability di un gamepad e vi inoltra tutti gli eventi
-   catturati.
-5. **Background** – Con `--daemon` si sdoppia, oppure gira in foreground sotto
-   systemd (`nimbus4linux.service`, unità utente).
-6. **Tray** – Espone una StatusNotifierItem (`ksni`) con stato e menu
-   (Riavvia servizio / Esci). Su GNOME serve l'estensione
-   *AppIndicator and KStatusNotifierItem Support*; KDE, Xfce e altri la
-   supportano nativamente.
+1. **Individuazione** – Cerca tra i dispositivi HID quello con "Nimbus" nel nome prodotto e apre il relativo `/dev/hidrawX`.
+2. **Cattura** – Legge i report HID grezzi dal nodo hidraw e li decodifica automaticamente grazie al *HID report descriptor* del dispositivo
+   (`HIDIOCGRDESC`): pulsanti, assi analogici e hat switch vengono riconosciuti senza hardcoded layout.
+3. **Nascondere il controller fisico** – Apre in modo esclusivo (`EVIOCGRAB`) tutti i nodi `/dev/input/eventX` associati al Nimbus: SDL, Steam e le altre applicazioni evdev non ricevono più i suoi eventi. In più la regola udev azzera `ID_INPUT_JOYSTICK` sul dispositivo fisico, così SDL/Steam non lo elencano proprio tra i controller (il nostro servizio apre i nodi direttamente e non è influenzato).
+4. **Controller virtuale** – Crea un device `uinput` chiamato **Nimbus4Linux** con le stesse capability di un gamepad e vi inoltra tutti gli eventi    catturati.
+5. **Background** – Con `--daemon` si sdoppia, oppure gira in foreground sotto systemd (`nimbus4linux.service`, unità utente).
+6. **Tray** – Espone una StatusNotifierItem (`ksni`) con stato e menu (Riavvia servizio / Esci). Su GNOME serve l'estensione *AppIndicator and KStatusNotifierItem Support*; KDE, Xfce e altri la supportano nativamente.
 
 ## Requisiti
 
@@ -122,7 +108,9 @@ src/bin/nimbus4linux/
 src/bin/device-finder.rs  # utility di elenco dispositivi HID
 systemd/nimbus4linux.service
 udev/99-nimbus4linux.rules
-install.sh
+install.fish  (installazione)
+run.fish / run.sh  (avvio rapido)
+debug.fish / debug.sh  (diagnostica)
 ```
 
 ## Mappatura del controller Nimbus
@@ -149,29 +137,20 @@ mentre evdev usa negativo.
 
 ## Note e limiti
 
-- Il controller fisico viene nascosto agli *event reader* (SDL, Steam, giochi)
-  tramite `EVIOCGRAB`. Alcune applicazioni potrebbero comunque elencarlo nelle
-  impostazioni finché resta aperto un file descriptor già esistente; un
-  riavvio dell'app o un reconnect risolve.
-- La mappatura dei pulsanti segue l'ordine standard HID del descriptor
-  (`BUTTON_MAP` in `controller.rs`): se il tuo Nimbus riporta i pulsanti in
-  ordine diverso basta modificare quella tabella.
-- `systemctl --user` richiede una sessione utente attiva (DBus); la tray
-  richiede l'ambiente grafico (`DISPLAY`/`WAYLAND_DISPLAY`).
+- Il controller fisico viene nascosto agli *event reader* (SDL, Steam, giochi) tramite `EVIOCGRAB`. Alcune applicazioni potrebbero comunque elencarlo nelle impostazioni finché resta aperto un file descriptor già esistente; un riavvio dell'app o un reconnect risolve.
+- La mappatura dei pulsanti segue l'ordine standard HID del descriptor (`BUTTON_MAP` in `controller.rs`): se il tuo Nimbus riporta i pulsanti in ordine diverso basta modificare quella tabella.
+- `systemctl --user` richiede una sessione utente attiva (DBus); la tray richiede l'ambiente grafico (`DISPLAY`/`WAYLAND_DISPLAY`).
 - Esecuzione da root non necessaria se il gruppo `input` è configurato.
+- Il rilevamento del livello della batteria necessiterebbe di un reverse engineering.
 
 ## Disclaimer
 
-Questo progetto è stato creato con **OpenCode** usando il modello **SubQ
-Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
+Questo progetto è stato creato con **OpenCode** usando il modello **SubQ Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
 
-La versione attuale è la **0.1.0**: è un progetto in sviluppo, quindi
-comportamento e mappature possono cambiare. Il software è fornito "così com'è"
-senza garanzie di alcun tipo (vedi Licenza).
+La versione attuale è la **0.1.1**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
 
 ## Licenza
 
 BSD-3-Clause - vedi il file [LICENSE](LICENSE).
 
 Copyright (c) 2026, Manuel Balbi. Tutti i diritti riservati.
-
