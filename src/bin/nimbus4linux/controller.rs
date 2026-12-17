@@ -119,30 +119,21 @@ const BTN_TL: u16 = 0x136;
 const BTN_TR: u16 = 0x137;
 const BTN_TL2: u16 = 0x138;
 const BTN_TR2: u16 = 0x139;
-const BTN_SELECT: u16 = 0x13a;
 const BTN_START: u16 = 0x13b;
-const BTN_MODE: u16 = 0x13c;
-const BTN_THUMBL: u16 = 0x13d;
-const BTN_THUMBR: u16 = 0x13e;
 
 /// Button number (1-based, as declared in the HID descriptor) -> evdev code.
-/// Adjust this table if your Nimbus controller reports buttons in a
-/// different order.
+/// Verified on a real Nimbus: 1=A, 2=B, 3=X, 4=Y, 5=L1, 6=R1, 7=L2, 8=R2.
+/// Note: BTN_WEST is what SDL calls X and BTN_NORTH is Y.
 pub const BUTTON_MAP: [u16; 16] = [
     BTN_SOUTH,  // 1  A
     BTN_EAST,   // 2  B
-    BTN_NORTH,  // 3  X
-    BTN_WEST,   // 4  Y
-    BTN_TL,     // 5  LB
-    BTN_TR,     // 6  RB
-    BTN_TL2,    // 7  LT
-    BTN_TR2,    // 8  RT
-    BTN_SELECT, // 9  Select / View
-    BTN_START,  // 10 Start / Menu
-    BTN_MODE,   // 11 Home / Guide
-    BTN_THUMBL, // 12 Left stick click
-    BTN_THUMBR, // 13 Right stick click
-    0, 0, 0,
+    BTN_WEST,   // 3  X
+    BTN_NORTH,  // 4  Y
+    BTN_TL,     // 5  L1
+    BTN_TR,     // 6  R1
+    BTN_TL2,    // 7  L2
+    BTN_TR2,    // 8  R2
+    0, 0, 0, 0, 0, 0, 0, 0,
 ];
 
 // evdev absolute axis codes.
@@ -213,9 +204,15 @@ pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
             }
             FieldKind::Axis => {
                 if let Some(code) = axis_code(field.usage) {
+                    let scaled = scale(value, field.logical_min, field.logical_max);
+                    // The Nimbus reports "up" as positive, evdev wants negative.
+                    let scaled = match field.usage {
+                        0x31 | 0x35 => (-scaled).clamp(-32768, 32767),
+                        _ => scaled,
+                    };
                     events.push(MappedEvent {
                         code: MappedCode::Abs(code),
-                        value: scale(value, field.logical_min, field.logical_max),
+                        value: scaled,
                     });
                 }
             }
@@ -252,6 +249,12 @@ pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
                         _ => {}
                     }
                 }
+            }
+            FieldKind::Home => {
+                events.push(MappedEvent {
+                    code: MappedCode::Key(BTN_START),
+                    value: if value != 0 { 1 } else { 0 },
+                });
             }
         }
     }
@@ -394,5 +397,48 @@ mod tests {
                 .value
         };
         assert_eq!((hat(ABS_HAT0X), hat(ABS_HAT0Y)), (1, -1));
+    }
+
+    #[test]
+    fn maps_home_button_and_inverts_y_axis() {
+        let layout = ReportLayout {
+            numbered: false,
+            fields: vec![
+                InputField {
+                    report_id: 0,
+                    bit_offset: 0,
+                    bit_size: 8,
+                    usage: 0x31, // Y
+                    logical_min: -127,
+                    logical_max: 127,
+                    kind: FieldKind::Axis,
+                },
+                InputField {
+                    report_id: 0,
+                    bit_offset: 8,
+                    bit_size: 1,
+                    usage: 0x223, // AC Home
+                    logical_min: 0,
+                    logical_max: 1,
+                    kind: FieldKind::Home,
+                },
+            ],
+        };
+
+        // Y = +127 (stick pushed up), home pressed.
+        let events = map_report(&layout, &[0x7F, 0x01]);
+
+        let y = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Abs(ABS_Y)))
+            .unwrap();
+        // Up must become negative in evdev convention.
+        assert_eq!(y.value, -32767);
+
+        let home = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Key(BTN_START)))
+            .unwrap();
+        assert_eq!(home.value, 1);
     }
 }

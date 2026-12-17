@@ -12,6 +12,8 @@ pub enum FieldKind {
     Hat,
     /// Generic Desktop Up/Down/Left/Right (0x90..=0x93), often used for d-pads.
     Dpad,
+    /// Consumer page AC Home (0x223): the MFi "menu" button.
+    Home,
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +127,10 @@ pub fn parse_descriptor(data: &[u8]) -> ReportLayout {
                                     0x30..=0x38 => Some(FieldKind::Axis),
                                     0x39 => Some(FieldKind::Hat),
                                     0x90..=0x93 => Some(FieldKind::Dpad),
+                                    _ => None,
+                                },
+                                0x0C => match usage_id {
+                                    0x223 => Some(FieldKind::Home),
                                     _ => None,
                                 },
                                 _ => None,
