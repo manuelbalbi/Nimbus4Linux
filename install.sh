@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Installa (o disinstalla) Nimbus4Linux - driver HID via DKMS.
+#
+# Uso:
+#   ./install.sh              installa modulo, regole udev e mapping SDL
+#   ./install.sh --uninstall  rimuove tutto
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PKG="nimbus4linux"
+MODULE="nimbus4linux_hid"
+VERSION="$(grep -m1 '^version' "$PROJECT_DIR/Cargo.toml" | cut -d'"' -f2)"
+SRC_DIR="/usr/src/${PKG}-${VERSION}"
+UDEV_RULE="/etc/udev/rules.d/99-nimbus4linux.rules"
+SDL_MAPPING="$HOME/.config/environment.d/50-nimbus4linux.conf"
+
+usage() {
+    sed -n '2,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+uninstall() {
+    echo "==> Rimuovo il modulo DKMS ${PKG}/${VERSION}"
+    sudo dkms remove -m "$PKG" -v "$VERSION" --all 2>/dev/null || true
+    sudo rm -rf "$SRC_DIR"
+
+    echo "==> Rimuovo la regola udev"
+    sudo rm -f "$UDEV_RULE"
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --subsystem-match=hidraw
+
+    echo "==> Rimuovo il mapping SDL"
+    rm -f "$SDL_MAPPING"
+
+    echo
+    echo "Disinstallazione completata. Riavvia (o riconnetti il controller) per scaricare il modulo."
+}
+
+install_all() {
+    echo "==> Build dell'eseguibile utente"
+    cargo build --release --manifest-path "$PROJECT_DIR/Cargo.toml"
+
+    echo "==> Installo la regola udev"
+    sudo install -Dm644 "$PROJECT_DIR/udev/99-nimbus4linux.rules" "$UDEV_RULE"
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --subsystem-match=hidraw
+
+    echo "==> Installo il mapping SDL per il controller (d-pad come hat)"
+    install -Dm644 "$PROJECT_DIR/packaging/50-nimbus4linux.conf" "$SDL_MAPPING"
+
+    echo "==> Installo il modulo ${MODULE} via DKMS (${PKG}/${VERSION})"
+    sudo mkdir -p "$SRC_DIR"
+    sudo install -m644 "$PROJECT_DIR/kernel/nimbus4linux_hid.c" "$SRC_DIR/"
+    sudo install -m644 "$PROJECT_DIR/kernel/Makefile" "$SRC_DIR/"
+    sudo install -m644 "$PROJECT_DIR/kernel/dkms.conf" "$SRC_DIR/"
+    # Ricrea il pacchetto DKMS per evitare build stantie.
+    sudo dkms remove -m "$PKG" -v "$VERSION" --all 2>/dev/null || true
+    sudo dkms add -m "$PKG" -v "$VERSION"
+    sudo dkms install -m "$PKG" -v "$VERSION"
+
+    echo
+    echo "Installazione completata."
+    echo "Riavvia il PC (o riconnetti il controller) perché il driver si agganci al Nimbus."
+    echo "Verifica: ls /sys/bus/hid/drivers/nimbus4linux/ && evtest /dev/input/eventX"
+}
+
+case "${1:-}" in
+    "")
+        install_all
+        ;;
+    --uninstall)
+        uninstall
+        ;;
+    -h|--help)
+        usage
+        ;;
+    *)
+        echo "Opzione sconosciuta: $1" >&2
+        usage
+        exit 1
+        ;;
+esac

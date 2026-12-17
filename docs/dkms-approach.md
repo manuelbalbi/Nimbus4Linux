@@ -71,7 +71,14 @@ cd kernel
 make            # rileva automaticamente clang se il kernel è compilato con LLVM
 ```
 
-Installazione via DKMS (versione del modulo == versione del progetto):
+Installazione rapida (bash, consigliata su questo branch):
+
+```bash
+./install.sh              # modulo DKMS + udev + mapping SDL
+./install.sh --uninstall  # rimozione
+```
+
+Oppure a mano via DKMS (versione del modulo == versione del progetto):
 
 ```bash
 sudo mkdir -p /usr/src/nimbus4linux-0.2.0
