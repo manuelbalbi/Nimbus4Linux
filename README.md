@@ -15,7 +15,10 @@ mostra un'icona nella barra dei servizi (system tray).
    senza hardcoded layout.
 3. **Nascondere il controller fisico** – Apre in modo esclusivo (`EVIOCGRAB`)
    tutti i nodi `/dev/input/eventX` associati al Nimbus: SDL, Steam e le altre
-   applicazioni evdev non ricevono più i suoi eventi.
+   applicazioni evdev non ricevono più i suoi eventi. In più la regola udev
+   azzera `ID_INPUT_JOYSTICK` sul dispositivo fisico, così SDL/Steam non lo
+   elencano proprio tra i controller (il nostro servizio apre i nodi
+   direttamente e non è influenzato).
 4. **Controller virtuale** – Crea un device `uinput` chiamato **Nimbus4Linux**
    con le stesse capability di un gamepad e vi inoltra tutti gli eventi
    catturati.
