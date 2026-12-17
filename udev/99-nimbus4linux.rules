@@ -7,3 +7,8 @@ KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="stati
 # HID_NAME arriva dall'uevent del kernel (es. "Nimbus"); ATTRS{name} non esiste
 # per i controller Bluetooth gestiti da hid-generic.
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ENV{HID_NAME}=="*Nimbus*", MODE="0660", GROUP="input", TAG+="uaccess"
+
+# Nascondi il Nimbus fisico a SDL/Steam (enumerano solo ID_INPUT_JOYSTICK=1).
+# Il nostro servizio apre i nodi direttamente, quindi non è influenzato.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Nimbus", ENV{ID_INPUT_JOYSTICK}="0"
+SUBSYSTEM=="input", KERNEL=="js*", ATTRS{name}=="Nimbus", ENV{ID_INPUT_JOYSTICK}="0"
