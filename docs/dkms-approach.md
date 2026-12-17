@@ -62,8 +62,37 @@ Quindi `EVIOCGRAB`, la regola udev su `ID_INPUT_JOYSTICK` e i permessi
 3. Parsing report: si appoggia a `hidinput` per gli assi/pulsanti standard,
    con fixup custom per d-pad (0x90-0x93) e menu (0x223)
 4. Confronto test con il daemon userspace su hardware reale
-5. Dashboard/tray: mantenere un piccolo servizio utente separato
+5. Dashboard/tray: rimossa su questo branch (il modulo kernel non ne ha bisogno)
+
+## Compilazione
+
+```bash
+cd kernel
+make            # rileva automaticamente clang se il kernel è compilato con LLVM
+```
+
+Installazione via DKMS (versione del modulo == versione del progetto):
+
+```bash
+sudo mkdir -p /usr/src/nimbus4linux-0.1.2
+sudo cp -r kernel/* /usr/src/nimbus4linux-0.1.2/
+sudo dkms add nimbus4linux/0.1.2
+sudo dkms build nimbus4linux/0.1.2
+sudo dkms install nimbus4linux/0.1.2
+sudo modprobe nimbus4linux_hid
+```
+
+Per verificare che il driver abbia preso il controller al posto di hid-generic:
+
+```bash
+ls -l /sys/bus/hid/drivers/hid-generic/ | grep 0111
+ls -l /sys/bus/hid/drivers/nimbus4linux/ 2>/dev/null
+cat /proc/bus/input/devices | grep -A5 Nimbus4Linux
+```
 
 ## Stato
 
-Branch sperimentale: nessun modulo implementato ancora.
+- Skeleton del driver HID implementato (`kernel/nimbus4linux_hid.c`) e
+  compilato senza warning contro il kernel CachyOS 7.3.9 (clang).
+- Tray rimossa dal daemon userspace su questo branch.
+- Da testare su hardware reale (bind, mappatura, reconnect Bluetooth).

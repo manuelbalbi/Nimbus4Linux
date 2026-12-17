@@ -4,20 +4,17 @@
 //! 2. Reads its raw reports from /dev/hidrawX.
 //! 3. Hides the physical device from SDL/Steam (EVIOCGRAB).
 //! 4. Exposes a virtual controller named "Nimbus4Linux" via uinput.
-//! 5. Runs in background (--daemon or systemd) with a tray icon.
+//! 5. Runs in background (--daemon or systemd).
 
 mod controller;
 mod descriptor;
 mod grab;
-mod tray;
 mod virtual_device;
 
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::thread;
 use std::time::Duration;
-use tokio::sync::mpsc;
-use ksni::TrayMethods;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -32,9 +29,6 @@ struct Args {
     /// Non catturare (nascondere) il controller fisico
     #[arg(long)]
     no_grab: bool,
-    /// Non mostrare l'icona nella tray
-    #[arg(long)]
-    no_tray: bool,
     /// Elenca i dispositivi HID e termina
     #[arg(long)]
     list: bool,
@@ -137,55 +131,18 @@ async fn run(args: Args) -> Result<()> {
     let virt = virtual_device::VirtualController::create(&args.name)?;
     println!("Controller virtuale '{}' creato", args.name);
 
-    let (tx, mut rx) = mpsc::unbounded_channel::<tray::TrayState>();
-
-    let initial_state = tray::TrayState {
-        status: "In esecuzione".to_string(),
-        device: info.product.clone(),
-        grabbed: !args.no_grab,
-    };
-    let _ = tx.send(initial_state.clone());
-
     // 5) HID reader thread: reads hidraw and writes to uinput.
     let dump = args.dump;
-    let device_name = info.product.clone();
     thread::Builder::new()
         .name("nimbus-hid".into())
-        .spawn(move || hid_loop(raw, virt, tx, dump, device_name))
+        .spawn(move || hid_loop(raw, virt, dump))
         .context("impossibile avviare il thread HID")?;
 
-    // 6) Tray icon.
-    let tray_handle = if args.no_tray {
-        None
-    } else {
-        let tray = tray::NimbusTray {
-            state: initial_state,
-        };
-        match tray.spawn().await {
-            Ok(handle) => Some(handle),
-            Err(e) => {
-                eprintln!("tray non disponibile: {e}");
-                None
-            }
-        }
-    };
-
-    // 7) Wait for tray updates or termination signals.
+    // 6) Wait for termination signals.
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    loop {
-        tokio::select! {
-            message = rx.recv() => {
-                if let Some(state) = message {
-                    if let Some(handle) = &tray_handle {
-                        handle.update(move |tray| {
-                            tray.state = state;
-                        }).await;
-                    }
-                }
-            }
-            _ = tokio::signal::ctrl_c() => break,
-            _ = sigterm.recv() => break,
-        }
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {},
+        _ = sigterm.recv() => {},
     }
 
     println!("Nimbus4Linux terminato");
@@ -196,17 +153,13 @@ async fn run(args: Args) -> Result<()> {
 fn hid_loop(
     mut raw: controller::RawHid,
     mut virt: virtual_device::VirtualController,
-    tx: mpsc::UnboundedSender<tray::TrayState>,
     dump: bool,
-    device_name: String,
 ) {
     let mut buf = [0u8; 1024];
-    let mut reports: u64 = 0;
 
     loop {
         match raw.read_report(&mut buf) {
             Ok(n) if n > 0 => {
-                reports += 1;
                 let report = &buf[..n];
                 let events = controller::map_report(&raw.layout, report);
                 if dump {
@@ -217,13 +170,6 @@ fn hid_loop(
                 }
                 if let Err(e) = virt.apply(&events) {
                     eprintln!("errore uinput: {e:#}");
-                }
-                if reports % 500 == 0 {
-                    let _ = tx.send(tray::TrayState {
-                        status: format!("{reports} report ricevuti"),
-                        device: device_name.clone(),
-                        grabbed: true,
-                    });
                 }
             }
             Ok(_) => {}
