@@ -2,81 +2,81 @@
 
 # Nimbus4Linux
 
-[Italiano](README.md) | [English](README.en.md)
+[Italiano](README.it.md) | English
 
-Trasforma il tuo controller **Steelseries Nimbus** (Bluetooth, Model GC-00004) in un controller virtuale Linux chiamato **Nimbus4Linux**, nascondendo il dispositivo fisico alle altre applicazioni (SDL, Steam, ecc.). Gira in background come servizio utente e mostra un'icona nella barra dei servizi (system tray).
-Il controller Nimbus lanciato nel 2015 nasce come dispositivo MFi, pertanto compatibile solo con dispositivi Apple. Questo progetto mira a rendere funzionante sotto Linux il controller.
+Turns your **SteelSeries Nimbus** controller (Bluetooth, Model GC-00004) into a Linux virtual controller named **Nimbus4Linux**, hiding the physical device from other applications (SDL, Steam, etc.). It runs in the background as a user service and shows an icon in the system tray.
+The Nimbus controller, launched in 2015, was designed as an MFi device and is therefore only compatible with Apple devices. This project aims to make the controller work under Linux.
 
-## Come funziona
+## How it works
 
-1. **Individuazione** – Cerca tra i dispositivi HID quello con "Nimbus" nel nome prodotto e apre il relativo `/dev/hidrawX`.
-2. **Cattura** – Legge i report HID grezzi dal nodo hidraw e li decodifica automaticamente grazie al *HID report descriptor* del dispositivo
-   (`HIDIOCGRDESC`): pulsanti, assi analogici e hat switch vengono riconosciuti senza hardcoded layout.
-3. **Nascondere il controller fisico** – Apre in modo esclusivo (`EVIOCGRAB`) tutti i nodi `/dev/input/eventX` associati al Nimbus: SDL, Steam e le altre applicazioni evdev non ricevono più i suoi eventi. In più la regola udev azzera `ID_INPUT_JOYSTICK` sul dispositivo fisico, così SDL/Steam non lo elencano proprio tra i controller (il nostro servizio apre i nodi direttamente e non è influenzato).
-4. **Controller virtuale** – Crea un device `uinput` chiamato **Nimbus4Linux** con le stesse capability di un gamepad e vi inoltra tutti gli eventi    catturati.
-5. **Background** – Con `--daemon` si sdoppia, oppure gira in foreground sotto systemd (`nimbus4linux.service`, unità utente).
-6. **Tray** – Espone una StatusNotifierItem (`ksni`) con stato e menu (Riavvia servizio / Esci). Su GNOME serve l'estensione *AppIndicator and KStatusNotifierItem Support*; KDE, Xfce e altri la supportano nativamente.
+1. **Discovery** – Scans the HID devices for one with "Nimbus" in the product name and opens its `/dev/hidrawX`.
+2. **Capture** – Reads raw HID reports from the hidraw node and decodes them automatically using the device's *HID report descriptor*
+   (`HIDIOCGRDESC`): buttons, analog axes and hat switches are recognized without any hardcoded layout.
+3. **Hiding the physical controller** – Takes an exclusive grab (`EVIOCGRAB`) on every `/dev/input/eventX` node of the Nimbus: SDL, Steam and other evdev applications no longer receive its events. Additionally, a udev rule clears `ID_INPUT_JOYSTICK` on the physical device, so SDL/Steam do not even list it as a controller (our service opens the nodes directly and is unaffected).
+4. **Virtual controller** – Creates a `uinput` device named **Nimbus4Linux** with the same capabilities as a gamepad and forwards all captured events to it.
+5. **Background** – With `--daemon` it forks into the background, or it runs in the foreground under systemd (`nimbus4linux.service`, user unit).
+6. **Tray** – Exposes a StatusNotifierItem (`ksni`) with status and a menu (Restart service / Quit). On GNOME the *AppIndicator and KStatusNotifierItem Support* extension is required; KDE, Xfce and others support it natively.
 
-## Requisiti
+## Requirements
 
 - Rust (edition 2021)
-- Linux con `uinput` e `hidraw`
-- Controller Nimbus associato via Bluetooth
-- Gruppo `input` (per `/dev/uinput`, `/dev/hidrawX` e `/dev/input/eventX`)
+- Linux with `uinput` and `hidraw`
+- Nimbus controller paired over Bluetooth
+- `input` group (for `/dev/uinput`, `/dev/hidrawX` and `/dev/input/eventX`)
 
-## Compilazione
+## Building
 
 ```bash
 cargo build --release
 ```
 
-## Installazione come servizio
+## Installing as a service
 
 ```bash
 ./install.fish
 ```
 
-Lo script:
+The script:
 
-- installa il binario in `/usr/local/bin/nimbus4linux`
-- installa la regola udev `udev/99-nimbus4linux.rules` (usa `HID_NAME` per
-  riconoscere il Nimbus e assegna `/dev/hidrawX` al gruppo `input`)
-- carica il modulo `uinput`
-- aggiunge l'utente al gruppo `input`
-- installa e avvia l'unità utente `nimbus4linux.service`
+- installs the binary to `/usr/local/bin/nimbus4linux`
+- installs the udev rule `udev/99-nimbus4linux.rules` (matches the Nimbus by
+  `HID_NAME` and assigns `/dev/hidrawX` to the `input` group)
+- loads the `uinput` module
+- adds the user to the `input` group
+- installs and starts the user unit `nimbus4linux.service`
 
-Dopo l'installazione serve un logout/login per applicare il gruppo `input`.
-Se il servizio fallisce con `Permission denied` su `/dev/hidrawX`, ricarica le regole:
+After installing, log out and back in for the `input` group to take effect.
+If the service fails with `Permission denied` on `/dev/hidrawX`, reload the rules:
 
 ```bash
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
-ls -la /dev/hidraw*   # il nodo del Nimbus deve essere root:input 660
+ls -la /dev/hidraw*   # the Nimbus node must be root:input 660
 systemctl --user restart nimbus4linux.service
 ```
 
-## Uso manuale
+## Manual usage
 
 ```bash
-# Elenca i dispositivi HID
+# List HID devices
 ./target/release/nimbus4linux --list
 
-# Avvio in foreground (utile per debug)
+# Run in foreground (useful for debugging)
 ./target/release/nimbus4linux
 
-# Debug: stampa i report HID grezzi
+# Debug: print raw HID reports
 ./target/release/nimbus4linux --dump
 
-# Avvio in background
+# Run in background
 ./target/release/nimbus4linux --daemon
 
-# Opzioni
---no-grab    non nascondere il controller fisico
---no-tray    senza icona nella tray
---name NAME  nome del controller virtuale (default Nimbus4Linux)
+# Options
+--no-grab    do not hide the physical controller
+--no-tray    no tray icon
+--name NAME  name of the virtual controller (default Nimbus4Linux)
 ```
 
-Con systemd:
+With systemd:
 
 ```bash
 systemctl --user status nimbus4linux.service
@@ -84,42 +84,42 @@ systemctl --user restart nimbus4linux.service
 journalctl --user -u nimbus4linux.service -f
 ```
 
-## Verifica del controller virtuale
+## Verifying the virtual controller
 
 ```bash
-# Il device virtuale deve apparire qui
+# The virtual device should appear here
 cat /proc/bus/input/devices | grep -A5 Nimbus4Linux
 
-# Test input
-evtest            # seleziona "Nimbus4Linux"
+# Input test
+evtest            # select "Nimbus4Linux"
 jstest /dev/input/jsX
 ```
 
-## Struttura del progetto
+## Project structure
 
 ```
 src/bin/nimbus4linux/
-├── main.rs            # orchestrazione, CLI, daemon, tray
-├── controller.rs      # discovery Nimbus, hidraw, decodifica report
-├── descriptor.rs      # parser del HID report descriptor
-├── grab.rs            # EVIOCGRAB per nascondere il device fisico
-├── tray.rs            # icona e menu StatusNotifierItem
-└── virtual_device.rs  # controller virtuale uinput "Nimbus4Linux"
-src/bin/device-finder.rs  # utility di elenco dispositivi HID
+├── main.rs            # orchestration, CLI, daemon, tray
+├── controller.rs      # Nimbus discovery, hidraw, report decoding
+├── descriptor.rs      # HID report descriptor parser
+├── grab.rs            # EVIOCGRAB to hide the physical device
+├── tray.rs            # StatusNotifierItem icon and menu
+└── virtual_device.rs  # "Nimbus4Linux" uinput virtual controller
+src/bin/device-finder.rs  # HID device listing utility
 systemd/nimbus4linux.service
 udev/99-nimbus4linux.rules
-install.fish  (installazione)
-run.fish / run.sh  (avvio rapido)
-debug.fish / debug.sh  (diagnostica)
+install.fish  (installation)
+run.fish / run.sh  (quick run)
+debug.fish / debug.sh  (diagnostics)
 ```
 
-## Mappatura del controller Nimbus
+## Nimbus controller mapping
 
-Verificata su un Nimbus reale:
+Verified on a real Nimbus:
 
-| Tasto fisico | Campo HID | evdev |
+| Physical button | HID field | evdev |
 |---|---|---|
-| d-pad | Up/Down/Left/Right (0x90–0x93, analogici) | ABS_HAT0X / ABS_HAT0Y |
+| d-pad | Up/Down/Left/Right (0x90–0x93, analog) | ABS_HAT0X / ABS_HAT0Y |
 | A | Button 1 | BTN_SOUTH |
 | B | Button 2 | BTN_EAST |
 | X | Button 3 | BTN_NORTH |
@@ -129,28 +129,28 @@ Verificata su un Nimbus reale:
 | L2 | Button 7 | BTN_TL2 |
 | R2 | Button 8 | BTN_TR2 |
 | menu | Consumer AC Home (0x223) | BTN_START |
-| stick sinistro | X, Y | ABS_X, ABS_Y |
-| stick destro | Z, Rz | ABS_RX, ABS_RY |
+| left stick | X, Y | ABS_X, ABS_Y |
+| right stick | Z, Rz | ABS_RX, ABS_RY |
 
-L'asse Y (e Rz) viene invertito perché il controller riporta "su" come positivo
-mentre evdev usa negativo.
+The Y (and Rz) axis is inverted because the controller reports "up" as positive
+while evdev uses negative.
 
-## Note e limiti
+## Notes and limitations
 
-- Il controller fisico viene nascosto agli *event reader* (SDL, Steam, giochi) tramite `EVIOCGRAB`. Alcune applicazioni potrebbero comunque elencarlo nelle impostazioni finché resta aperto un file descriptor già esistente; un riavvio dell'app o un reconnect risolve.
-- La mappatura dei pulsanti segue l'ordine standard HID del descriptor (`BUTTON_MAP` in `controller.rs`): se il tuo Nimbus riporta i pulsanti in ordine diverso basta modificare quella tabella.
-- `systemctl --user` richiede una sessione utente attiva (DBus); la tray richiede l'ambiente grafico (`DISPLAY`/`WAYLAND_DISPLAY`).
-- Esecuzione da root non necessaria se il gruppo `input` è configurato.
-- Il rilevamento del livello della batteria necessiterebbe di un reverse engineering.
+- The physical controller is hidden from *event readers* (SDL, Steam, games) via `EVIOCGRAB`. Some applications may still list it in their settings while an already-open file descriptor exists; restarting the app or reconnecting solves it.
+- Button mapping follows the standard HID order from the descriptor (`BUTTON_MAP` in `controller.rs`): if your Nimbus reports buttons in a different order, just edit that table.
+- `systemctl --user` requires an active user session (DBus); the tray requires the graphical environment (`DISPLAY`/`WAYLAND_DISPLAY`).
+- Running as root is not necessary when the `input` group is configured.
+- Battery level detection would require reverse engineering.
 
 ## Disclaimer
 
-Questo progetto è stato creato con **OpenCode** usando il modello **SubQ Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
+This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
 
-La versione attuale è la **0.1.1**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
+The current version is **0.1.1**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
-## Licenza
+## License
 
-BSD-3-Clause - vedi il file [LICENSE](LICENSE).
+BSD-3-Clause - see the [LICENSE](LICENSE) file.
 
-Copyright (c) 2026, Manuel Balbi. Tutti i diritti riservati.
+Copyright (c) 2026, Manuel Balbi. All rights reserved.
