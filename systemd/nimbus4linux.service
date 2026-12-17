@@ -1,0 +1,16 @@
+[Unit]
+Description=Nimbus4Linux - controller virtuale per il pad Nimbus
+Documentation=https://github.com/yourname/Nimbus4Linux
+After=bluetooth.target graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nimbus4linux
+Restart=on-failure
+RestartSec=3
+# La tray richiede l'ambiente grafico della sessione utente.
+PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+
+[Install]
+WantedBy=graphical-session.target

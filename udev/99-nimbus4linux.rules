@@ -1,0 +1,7 @@
+# Nimbus4Linux - accesso ai dispositivi senza root
+
+# /dev/uinput: necessario per creare il controller virtuale
+KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"
+
+# /dev/hidrawX del controller Nimbus
+KERNEL=="hidraw*", ATTRS{name}=="*Nimbus*", MODE="0660", GROUP="input"

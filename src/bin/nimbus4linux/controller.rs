@@ -1,0 +1,301 @@
+//! Nimbus controller discovery, raw HID access and report decoding.
+
+use anyhow::{Context, Result};
+use hidapi::HidApi;
+use std::fs::File;
+use std::io::Read;
+use std::os::unix::io::AsRawFd;
+use std::path::{Path, PathBuf};
+
+use crate::descriptor::{field_value, parse_descriptor, FieldKind, ReportLayout};
+
+/// Kernel struct for HIDIOCGRDESC.
+#[repr(C)]
+struct HidrawReportDescriptor {
+    size: u32,
+    value: [u8; 4096],
+}
+
+nix::ioctl_read!(hidraw_get_report_descriptor_size, b'H', 0x01, libc::c_int);
+nix::ioctl_read!(hidraw_get_report_descriptor, b'H', 0x02, HidrawReportDescriptor);
+
+#[derive(Debug, Clone)]
+pub struct DeviceInfo {
+    pub path: PathBuf,
+    pub product: String,
+    pub manufacturer: Option<String>,
+    pub serial: Option<String>,
+}
+
+/// Enumerate all HID devices.
+pub fn list_devices() -> Result<Vec<DeviceInfo>> {
+    let api = HidApi::new().context("impossibile inizializzare hidapi")?;
+    let mut out = Vec::new();
+    for dev in api.device_list() {
+        out.push(DeviceInfo {
+            path: PathBuf::from(dev.path().to_string_lossy().into_owned()),
+            product: dev.product_string().unwrap_or("<sconosciuto>").to_string(),
+            manufacturer: dev.manufacturer_string().map(|s| s.to_string()),
+            serial: dev.serial_number().map(|s| s.to_string()),
+        });
+    }
+    Ok(out)
+}
+
+/// Find the first HID device whose product name contains "nimbus".
+pub fn find_nimbus() -> Result<Option<DeviceInfo>> {
+    let devices = list_devices()?;
+    Ok(devices
+        .into_iter()
+        .find(|d| d.product.to_lowercase().contains("nimbus")))
+}
+
+/// Raw HID device opened directly on /dev/hidrawX.
+pub struct RawHid {
+    file: File,
+    pub layout: ReportLayout,
+}
+
+impl RawHid {
+    pub fn open(path: &Path) -> Result<Self> {
+        let file = File::open(path)
+            .with_context(|| format!("impossibile aprire {}", path.display()))?;
+
+        let mut size: libc::c_int = 0;
+        unsafe {
+            hidraw_get_report_descriptor_size(file.as_raw_fd(), &mut size)
+                .context("HIDIOCGRDESCSIZE fallita")?;
+        }
+
+        let mut descriptor = HidrawReportDescriptor {
+            size: size.max(0) as u32,
+            value: [0u8; 4096],
+        };
+        if size > 0 {
+            unsafe {
+                hidraw_get_report_descriptor(file.as_raw_fd(), &mut descriptor)
+                    .context("HIDIOCGRDESC fallita")?;
+            }
+        }
+
+        let len = (descriptor.size as usize).min(4096);
+        let layout = parse_descriptor(&descriptor.value[..len]);
+
+        Ok(Self {
+            file,
+            layout,
+        })
+    }
+
+    /// Blocking read of one input report (report id included when numbered).
+    pub fn read_report(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.file.read(buf)
+    }
+}
+
+/// A single mapped event ready to be written to the virtual device.
+#[derive(Debug, Clone, Copy)]
+pub enum MappedCode {
+    Key(u16),
+    Abs(u16),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MappedEvent {
+    pub code: MappedCode,
+    pub value: i32,
+}
+
+// Standard Linux gamepad key codes.
+const BTN_SOUTH: u16 = 0x130;
+const BTN_EAST: u16 = 0x131;
+const BTN_NORTH: u16 = 0x133;
+const BTN_WEST: u16 = 0x134;
+const BTN_TL: u16 = 0x136;
+const BTN_TR: u16 = 0x137;
+const BTN_TL2: u16 = 0x138;
+const BTN_TR2: u16 = 0x139;
+const BTN_SELECT: u16 = 0x13a;
+const BTN_START: u16 = 0x13b;
+const BTN_MODE: u16 = 0x13c;
+const BTN_THUMBL: u16 = 0x13d;
+const BTN_THUMBR: u16 = 0x13e;
+
+/// Button number (1-based, as declared in the HID descriptor) -> evdev code.
+/// Adjust this table if your Nimbus controller reports buttons in a
+/// different order.
+pub const BUTTON_MAP: [u16; 16] = [
+    BTN_SOUTH,  // 1  A
+    BTN_EAST,   // 2  B
+    BTN_NORTH,  // 3  X
+    BTN_WEST,   // 4  Y
+    BTN_TL,     // 5  LB
+    BTN_TR,     // 6  RB
+    BTN_TL2,    // 7  LT
+    BTN_TR2,    // 8  RT
+    BTN_SELECT, // 9  Select / View
+    BTN_START,  // 10 Start / Menu
+    BTN_MODE,   // 11 Home / Guide
+    BTN_THUMBL, // 12 Left stick click
+    BTN_THUMBR, // 13 Right stick click
+    0, 0, 0,
+];
+
+// evdev absolute axis codes.
+pub const ABS_X: u16 = 0x00;
+pub const ABS_Y: u16 = 0x01;
+pub const ABS_Z: u16 = 0x02;
+pub const ABS_RX: u16 = 0x03;
+pub const ABS_RY: u16 = 0x04;
+pub const ABS_RZ: u16 = 0x05;
+pub const ABS_HAT0X: u16 = 0x10;
+pub const ABS_HAT0Y: u16 = 0x11;
+
+fn axis_code(usage: u16) -> Option<u16> {
+    match usage {
+        0x30 => Some(ABS_X),
+        0x31 => Some(ABS_Y),
+        0x32 => Some(ABS_Z),
+        0x33 => Some(ABS_RX),
+        0x34 => Some(ABS_RY),
+        0x35 => Some(ABS_RZ),
+        _ => None,
+    }
+}
+
+/// Convert a logical value in [-32768, 32767].
+fn scale(value: i64, logical_min: i64, logical_max: i64) -> i32 {
+    if logical_max <= logical_min {
+        return 0;
+    }
+    let ratio = (value - logical_min) as f64 / (logical_max - logical_min) as f64;
+    let scaled = ratio * 65535.0 - 32768.0;
+    scaled.round().clamp(-32768.0, 32767.0) as i32
+}
+
+/// Decode one raw report into mapped events.
+pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
+    if report.is_empty() {
+        return Vec::new();
+    }
+
+    // hidraw includes the report id as first byte for numbered reports.
+    let (report_id, payload) = if layout.numbered {
+        (report[0], &report[1..])
+    } else {
+        (0u8, report)
+    };
+
+    let mut events = Vec::new();
+    for field in layout.fields.iter().filter(|f| f.report_id == report_id) {
+        let value = field_value(payload, field);
+        match field.kind {
+            FieldKind::Button => {
+                let idx = field.usage.saturating_sub(1) as usize;
+                if let Some(&code) = BUTTON_MAP.get(idx) {
+                    if code != 0 {
+                        events.push(MappedEvent {
+                            code: MappedCode::Key(code),
+                            value: if value != 0 { 1 } else { 0 },
+                        });
+                    }
+                }
+            }
+            FieldKind::Axis => {
+                if let Some(code) = axis_code(field.usage) {
+                    events.push(MappedEvent {
+                        code: MappedCode::Abs(code),
+                        value: scale(value, field.logical_min, field.logical_max),
+                    });
+                }
+            }
+            FieldKind::Hat => {
+                // Standard hat switch: 0=N, 1=NE, ... 7=NW, >=8 neutral.
+                let (x, y) = if (0..=7).contains(&value) {
+                    let x = [0, 1, 1, 1, 0, -1, -1, -1][value as usize];
+                    let y = [1, 1, 0, -1, -1, -1, 0, 1][value as usize];
+                    (x, y)
+                } else {
+                    (0, 0)
+                };
+                events.push(MappedEvent {
+                    code: MappedCode::Abs(ABS_HAT0X),
+                    value: x,
+                });
+                events.push(MappedEvent {
+                    code: MappedCode::Abs(ABS_HAT0Y),
+                    value: y,
+                });
+            }
+        }
+    }
+    events
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::descriptor::InputField;
+
+    #[test]
+    fn maps_button_axis_and_hat() {
+        let layout = ReportLayout {
+            numbered: false,
+            fields: vec![
+                InputField {
+                    report_id: 0,
+                    bit_offset: 0,
+                    bit_size: 1,
+                    usage: 1, // button 1
+                    logical_min: 0,
+                    logical_max: 1,
+                    kind: FieldKind::Button,
+                },
+                InputField {
+                    report_id: 0,
+                    bit_offset: 8,
+                    bit_size: 8,
+                    usage: 0x30, // X
+                    logical_min: -127,
+                    logical_max: 127,
+                    kind: FieldKind::Axis,
+                },
+                InputField {
+                    report_id: 0,
+                    bit_offset: 16,
+                    bit_size: 8,
+                    usage: 0x39, // hat
+                    logical_min: 1,
+                    logical_max: 8,
+                    kind: FieldKind::Hat,
+                },
+            ],
+        };
+
+        // button 1 pressed, X = 0x7F (max), hat = 2 (east)
+        let report = [0x01, 0x7F, 0x02];
+        let events = map_report(&layout, &report);
+
+        let key = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Key(BTN_SOUTH)))
+            .unwrap();
+        assert_eq!(key.value, 1);
+
+        let x = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Abs(ABS_X)))
+            .unwrap();
+        assert_eq!(x.value, 32767);
+
+        let hat_x = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Abs(ABS_HAT0X)))
+            .unwrap();
+        let hat_y = events
+            .iter()
+            .find(|e| matches!(e.code, MappedCode::Abs(ABS_HAT0Y)))
+            .unwrap();
+        assert_eq!((hat_x.value, hat_y.value), (1, 0));
+    }
+}
