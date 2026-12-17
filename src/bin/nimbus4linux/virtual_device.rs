@@ -44,10 +44,8 @@ impl VirtualController {
         let axes = [
             abs_setup(AbsoluteAxisType::ABS_X, -32768, 32767),
             abs_setup(AbsoluteAxisType::ABS_Y, -32768, 32767),
-            abs_setup(AbsoluteAxisType::ABS_Z, -32768, 32767),
             abs_setup(AbsoluteAxisType::ABS_RX, -32768, 32767),
             abs_setup(AbsoluteAxisType::ABS_RY, -32768, 32767),
-            abs_setup(AbsoluteAxisType::ABS_RZ, -32768, 32767),
             abs_setup(AbsoluteAxisType::ABS_HAT0X, -1, 1),
             abs_setup(AbsoluteAxisType::ABS_HAT0Y, -1, 1),
         ];

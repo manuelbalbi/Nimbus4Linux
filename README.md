@@ -132,15 +132,15 @@ Verificata su un Nimbus reale:
 | d-pad | Up/Down/Left/Right (0x90–0x93, analogici) | ABS_HAT0X / ABS_HAT0Y |
 | A | Button 1 | BTN_SOUTH |
 | B | Button 2 | BTN_EAST |
-| X | Button 3 | BTN_WEST |
-| Y | Button 4 | BTN_NORTH |
+| X | Button 3 | BTN_NORTH |
+| Y | Button 4 | BTN_WEST |
 | L1 | Button 5 | BTN_TL |
 | R1 | Button 6 | BTN_TR |
 | L2 | Button 7 | BTN_TL2 |
 | R2 | Button 8 | BTN_TR2 |
 | menu | Consumer AC Home (0x223) | BTN_START |
 | stick sinistro | X, Y | ABS_X, ABS_Y |
-| stick destro | Z, Rz | ABS_Z, ABS_RZ |
+| stick destro | Z, Rz | ABS_RX, ABS_RY |
 
 L'asse Y (e Rz) viene invertito perché il controller riporta "su" come positivo
 mentre evdev usa negativo.

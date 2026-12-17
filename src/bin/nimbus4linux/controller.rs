@@ -123,12 +123,12 @@ const BTN_START: u16 = 0x13b;
 
 /// Button number (1-based, as declared in the HID descriptor) -> evdev code.
 /// Verified on a real Nimbus: 1=A, 2=B, 3=X, 4=Y, 5=L1, 6=R1, 7=L2, 8=R2.
-/// Note: BTN_WEST is what SDL calls X and BTN_NORTH is Y.
+/// SDL maps by evdev code name: BTN_X (0x133 = NORTH) is X, BTN_Y (0x134 = WEST) is Y.
 pub const BUTTON_MAP: [u16; 16] = [
     BTN_SOUTH,  // 1  A
     BTN_EAST,   // 2  B
-    BTN_WEST,   // 3  X
-    BTN_NORTH,  // 4  Y
+    BTN_NORTH,  // 3  X
+    BTN_WEST,   // 4  Y
     BTN_TL,     // 5  L1
     BTN_TR,     // 6  R1
     BTN_TL2,    // 7  L2
@@ -139,10 +139,8 @@ pub const BUTTON_MAP: [u16; 16] = [
 // evdev absolute axis codes.
 pub const ABS_X: u16 = 0x00;
 pub const ABS_Y: u16 = 0x01;
-pub const ABS_Z: u16 = 0x02;
 pub const ABS_RX: u16 = 0x03;
 pub const ABS_RY: u16 = 0x04;
-pub const ABS_RZ: u16 = 0x05;
 pub const ABS_HAT0X: u16 = 0x10;
 pub const ABS_HAT0Y: u16 = 0x11;
 
@@ -150,10 +148,9 @@ fn axis_code(usage: u16) -> Option<u16> {
     match usage {
         0x30 => Some(ABS_X),
         0x31 => Some(ABS_Y),
-        0x32 => Some(ABS_Z),
-        0x33 => Some(ABS_RX),
-        0x34 => Some(ABS_RY),
-        0x35 => Some(ABS_RZ),
+        // SDL treats ABS_Z/ABS_RZ as triggers: the right stick must be RX/RY.
+        0x32 => Some(ABS_RX),
+        0x35 => Some(ABS_RY),
         _ => None,
     }
 }
@@ -440,5 +437,43 @@ mod tests {
             .find(|e| matches!(e.code, MappedCode::Key(BTN_START)))
             .unwrap();
         assert_eq!(home.value, 1);
+    }
+
+    #[test]
+    fn right_stick_axes_are_rx_ry() {
+        let layout = ReportLayout {
+            numbered: false,
+            fields: vec![
+                InputField {
+                    report_id: 0,
+                    bit_offset: 0,
+                    bit_size: 8,
+                    usage: 0x32, // Z -> right stick X
+                    logical_min: -127,
+                    logical_max: 127,
+                    kind: FieldKind::Axis,
+                },
+                InputField {
+                    report_id: 0,
+                    bit_offset: 8,
+                    bit_size: 8,
+                    usage: 0x35, // Rz -> right stick Y
+                    logical_min: -127,
+                    logical_max: 127,
+                    kind: FieldKind::Axis,
+                },
+            ],
+        };
+
+        let events = map_report(&layout, &[0x40, 0x40]);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e.code, MappedCode::Abs(ABS_RX))));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e.code, MappedCode::Abs(ABS_RY))));
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e.code, MappedCode::Abs(ABS_X))));
     }
 }
