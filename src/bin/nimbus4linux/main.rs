@@ -37,6 +37,9 @@ struct Args {
     /// Elenca i dispositivi HID e termina
     #[arg(long)]
     list: bool,
+    /// Stampa il layout HID decodificato e termina
+    #[arg(long)]
+    layout: bool,
     /// Esegui in background (daemon)
     #[arg(long)]
     daemon: bool,
@@ -62,6 +65,26 @@ fn main() -> Result<()> {
     }
 
     // Daemonize must happen before the tokio runtime (and any thread) is created.
+    if args.layout {
+        let info = controller::find_nimbus()?
+            .ok_or_else(|| anyhow!("controller Nimbus non trovato: verifica il pairing Bluetooth"))?;
+        println!("Trovato: {} ({})", info.product, info.path.display());
+        let raw = controller::RawHid::open(&info.path)?;
+        println!("report numerati: {}", raw.layout.numbered);
+        for field in &raw.layout.fields {
+            println!(
+                "{:<6} usage=0x{:02x} offset={:<3} size={} logical={}..{}",
+                format!("{:?}", field.kind),
+                field.usage,
+                field.bit_offset,
+                field.bit_size,
+                field.logical_min,
+                field.logical_max
+            );
+        }
+        return Ok(());
+    }
+
     if args.daemon {
         daemonize()?;
     }
@@ -184,10 +207,13 @@ fn hid_loop(
             Ok(n) if n > 0 => {
                 reports += 1;
                 let report = &buf[..n];
+                let events = controller::map_report(&raw.layout, report);
                 if dump {
                     println!("report {:4} byte: {:02x?}", n, report);
+                    for event in &events {
+                        println!("   -> {:?} = {}", event.code, event.value);
+                    }
                 }
-                let events = controller::map_report(&raw.layout, report);
                 if let Err(e) = virt.apply(&events) {
                     eprintln!("errore uinput: {e:#}");
                 }

@@ -10,6 +10,8 @@ pub enum FieldKind {
     Button,
     Axis,
     Hat,
+    /// Generic Desktop Up/Down/Left/Right (0x90..=0x93), often used for d-pads.
+    Dpad,
 }
 
 #[derive(Debug, Clone)]
@@ -122,6 +124,7 @@ pub fn parse_descriptor(data: &[u8]) -> ReportLayout {
                                 0x01 => match usage_id {
                                     0x30..=0x38 => Some(FieldKind::Axis),
                                     0x39 => Some(FieldKind::Hat),
+                                    0x90..=0x93 => Some(FieldKind::Dpad),
                                     _ => None,
                                 },
                                 _ => None,

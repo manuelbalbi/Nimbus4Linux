@@ -173,8 +173,10 @@ fn scale(value: i64, logical_min: i64, logical_max: i64) -> i32 {
         return 0;
     }
     let ratio = (value - logical_min) as f64 / (logical_max - logical_min) as f64;
-    let scaled = ratio * 65535.0 - 32768.0;
-    scaled.round().clamp(-32768.0, 32767.0) as i32
+    // Center of the range maps exactly to 0.
+    ((ratio - 0.5) * 65535.0)
+        .round()
+        .clamp(-32768.0, 32767.0) as i32
 }
 
 /// Decode one raw report into mapped events.
@@ -191,6 +193,10 @@ pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
     };
 
     let mut events = Vec::new();
+    let mut dpad_present = false;
+    let mut hat_x = 0i32;
+    let mut hat_y = 0i32;
+
     for field in layout.fields.iter().filter(|f| f.report_id == report_id) {
         let value = field_value(payload, field);
         match field.kind {
@@ -214,10 +220,13 @@ pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
                 }
             }
             FieldKind::Hat => {
-                // Standard hat switch: 0=N, 1=NE, ... 7=NW, >=8 neutral.
-                let (x, y) = if (0..=7).contains(&value) {
-                    let x = [0, 1, 1, 1, 0, -1, -1, -1][value as usize];
-                    let y = [1, 1, 0, -1, -1, -1, 0, 1][value as usize];
+                // Hat switch: 8 positions, rotated clockwise from north.
+                // Normalize on the declared logical range (0..7, 1..8, ...).
+                let index = value - field.logical_min;
+                // evdev convention: HAT0Y -1 = up, +1 = down.
+                let (x, y) = if (0..=7).contains(&index) {
+                    let x = [0, 1, 1, 1, 0, -1, -1, -1][index as usize];
+                    let y = [-1, -1, 0, 1, 1, 1, 0, -1][index as usize];
                     (x, y)
                 } else {
                     (0, 0)
@@ -231,8 +240,33 @@ pub fn map_report(layout: &ReportLayout, report: &[u8]) -> Vec<MappedEvent> {
                     value: y,
                 });
             }
+            FieldKind::Dpad => {
+                // Up/Down/Left/Right reported as separate fields: combine them.
+                dpad_present = true;
+                if value != 0 {
+                    match field.usage {
+                        0x90 => hat_y -= 1, // Up
+                        0x91 => hat_y += 1, // Down
+                        0x92 => hat_x += 1, // Right
+                        0x93 => hat_x -= 1, // Left
+                        _ => {}
+                    }
+                }
+            }
         }
     }
+
+    if dpad_present {
+        events.push(MappedEvent {
+            code: MappedCode::Abs(ABS_HAT0X),
+            value: hat_x.clamp(-1, 1),
+        });
+        events.push(MappedEvent {
+            code: MappedCode::Abs(ABS_HAT0Y),
+            value: hat_y.clamp(-1, 1),
+        });
+    }
+
     events
 }
 
@@ -300,6 +334,65 @@ mod tests {
             .iter()
             .find(|e| matches!(e.code, MappedCode::Abs(ABS_HAT0Y)))
             .unwrap();
-        assert_eq!((hat_x.value, hat_y.value), (1, 0));
+        // hat logical range is 1..=8: value 2 is the second position (NE).
+        assert_eq!((hat_x.value, hat_y.value), (1, -1));
+    }
+
+    #[test]
+    fn combines_dpad_directions() {
+        let dpad = |usage: u16| InputField {
+            report_id: 0,
+            bit_offset: match usage {
+                0x90 => 0,
+                0x92 => 8,
+                0x91 => 16,
+                0x93 => 24,
+                _ => unreachable!(),
+            },
+            bit_size: 8,
+            usage,
+            logical_min: 0,
+            logical_max: 255,
+            kind: FieldKind::Dpad,
+        };
+        let layout = ReportLayout {
+            numbered: false,
+            fields: vec![dpad(0x90), dpad(0x92), dpad(0x91), dpad(0x93)],
+        };
+
+        // Up + Right pressed, Down + Left released.
+        let report = [255, 255, 0, 0];
+        let events = map_report(&layout, &report);
+        let hat = |code: u16| {
+            events
+                .iter()
+                .find(|e| matches!(e.code, MappedCode::Abs(c) if c == code))
+                .unwrap()
+                .value
+        };
+        assert_eq!((hat(ABS_HAT0X), hat(ABS_HAT0Y)), (1, -1));
+
+        // Everything released -> neutral.
+        let events = map_report(&layout, &[0, 0, 0, 0]);
+        let hat = |code: u16| {
+            events
+                .iter()
+                .find(|e| matches!(e.code, MappedCode::Abs(c) if c == code))
+                .unwrap()
+                .value
+        };
+        assert_eq!((hat(ABS_HAT0X), hat(ABS_HAT0Y)), (0, 0));
+
+        // The real Nimbus sends 17-byte reports (one trailing vendor byte):
+        // it must be ignored, fields still decoded from the first bytes.
+        let events = map_report(&layout, &[255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let hat = |code: u16| {
+            events
+                .iter()
+                .find(|e| matches!(e.code, MappedCode::Abs(c) if c == code))
+                .unwrap()
+                .value
+        };
+        assert_eq!((hat(ABS_HAT0X), hat(ABS_HAT0Y)), (1, -1));
     }
 }
