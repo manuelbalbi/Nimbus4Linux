@@ -60,7 +60,7 @@ impl RawHid {
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path).with_context(|| {
             format!(
-                "impossibile aprire {} (permessi insufficienti? verifica la regola udev o aggiungi l'utente al gruppo input)",
+                "impossibile aprire {} (permessi insufficienti? verifica la regola udev, il gruppo input e fai logout/login)",
                 path.display()
             )
         })?;

@@ -55,6 +55,10 @@ ls -la /dev/hidraw*   # il nodo del Nimbus deve essere root:input 660
 systemctl --user restart nimbus4linux.service
 ```
 
+Se i permessi del nodo sono corretti ma il servizio riporta ancora
+`Permission denied`, il gruppo `input` non è attivo nella sessione del gestore
+`systemd --user` (eredita i gruppi del login): fai logout/login.
+
 ## Uso manuale
 
 ```bash

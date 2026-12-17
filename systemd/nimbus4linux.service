@@ -1,6 +1,6 @@
 [Unit]
 Description=Nimbus4Linux - controller virtuale per il pad Nimbus
-Documentation=https://github.com/yourname/Nimbus4Linux
+Documentation=https://github.com/manuelbalbi/Nimbus4Linux
 After=bluetooth.target graphical-session.target
 PartOf=graphical-session.target
 

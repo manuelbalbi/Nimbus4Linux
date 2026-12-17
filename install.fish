@@ -30,6 +30,9 @@ echo uinput | sudo tee /etc/modules-load.d/nimbus4linux.conf >/dev/null
 
 echo "==> Aggiungo l'utente $USER al gruppo input"
 sudo usermod -aG input $USER
+if not contains input (groups)
+    echo "Avviso: il gruppo 'input' non è attivo in questa sessione: fai logout/login prima di usare il servizio."
+end
 
 echo "==> Installo il servizio utente"
 mkdir -p $HOME/.config/systemd/user
