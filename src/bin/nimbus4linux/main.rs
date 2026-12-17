@@ -22,6 +22,7 @@ use ksni::TrayMethods;
 #[derive(Parser, Debug)]
 #[command(
     name = "nimbus4linux",
+    version,
     about = "Legge il controller Nimbus da /dev/hidrawX e lo espone come controller virtuale 'Nimbus4Linux' via uinput"
 )]
 struct Args {

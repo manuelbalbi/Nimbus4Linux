@@ -158,6 +158,15 @@ mentre evdev usa negativo.
   richiede l'ambiente grafico (`DISPLAY`/`WAYLAND_DISPLAY`).
 - Esecuzione da root non necessaria se il gruppo `input` è configurato.
 
+## Disclaimer
+
+Questo progetto è stato creato con **OpenCode** usando il modello **SubQ
+Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
+
+La versione attuale è la **0.1.0**: è un progetto in sviluppo, quindi
+comportamento e mappature possono cambiare. Il software è fornito "così com'è"
+senza garanzie di alcun tipo (vedi Licenza).
+
 ## Licenza
 
 MIT License
