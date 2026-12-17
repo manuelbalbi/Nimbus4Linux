@@ -28,6 +28,12 @@ uninstall() {
     sudo udevadm control --reload-rules
     sudo udevadm trigger --subsystem-match=hidraw
 
+    echo "==> Rimuovo le icone"
+    for size in 16 22 24 32 48 64 128 256; do
+        sudo rm -f "/usr/share/icons/hicolor/${size}x${size}/apps/nimbus4linux.png"
+    done
+    sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+
     echo "==> Rimuovo il mapping SDL"
     rm -f "$SDL_MAPPING"
 
@@ -43,6 +49,13 @@ install_all() {
     sudo install -Dm644 "$PROJECT_DIR/udev/99-nimbus4linux.rules" "$UDEV_RULE"
     sudo udevadm control --reload-rules
     sudo udevadm trigger --subsystem-match=hidraw
+
+    echo "==> Installo le icone (tema hicolor)"
+    for size in 16 22 24 32 48 64 128 256; do
+        sudo install -Dm644 "$PROJECT_DIR/assets/nimbus4linux-$size.png" \
+            "/usr/share/icons/hicolor/${size}x${size}/apps/nimbus4linux.png"
+    done
+    sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 
     echo "==> Installo il mapping SDL per il controller (d-pad come hat)"
     install -Dm644 "$PROJECT_DIR/packaging/50-nimbus4linux.conf" "$SDL_MAPPING"
