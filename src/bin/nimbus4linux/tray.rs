@@ -70,7 +70,7 @@ impl Tray for NimbusTray {
     }
 
     fn icon_name(&self) -> String {
-        "input-gaming".into()
+        "nimbus4linux".into()
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {

@@ -16,6 +16,14 @@ sudo install -Dm644 "$PROJECT_DIR/udev/99-nimbus4linux.rules" /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 
+echo "==> Installo le icone (sudo)"
+sudo install -Dm644 "$PROJECT_DIR/assets/nimbus4linux.svg" /usr/share/icons/hicolor/scalable/apps/nimbus4linux.svg
+for size in 16 22 24 32 48 64 128 256; do
+    sudo install -Dm644 "$PROJECT_DIR/assets/nimbus4linux-$size.png" \
+        "/usr/share/icons/hicolor/${size}x${size}/apps/nimbus4linux.png"
+done
+sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+
 echo "==> Carico il modulo uinput"
 sudo modprobe uinput || true
 echo uinput | sudo tee /etc/modules-load.d/nimbus4linux.conf >/dev/null

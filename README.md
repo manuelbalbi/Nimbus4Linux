@@ -1,3 +1,5 @@
+<img src="assets/nimbus4linux.svg" width="96" alt="Nimbus4Linux">
+
 # Nimbus4Linux
 
 Trasforma il tuo controller **Nimbus** (Bluetooth) in un controller virtuale
