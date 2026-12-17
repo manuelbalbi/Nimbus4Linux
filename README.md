@@ -152,7 +152,7 @@ while evdev uses negative.
 This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
 Stylized controller icons created using Google Gemini based on a reference photo of the SteelSeries Nimbus controller.
 
-The current version is **0.1.2**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
+The current version is **0.2.0**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
 ## License
 

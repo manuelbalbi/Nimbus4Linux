@@ -3,7 +3,8 @@
  * nimbus4linux_hid - HID driver for the SteelSeries Nimbus (MFi) controller
  *
  * Binds directly to the Nimbus so hid-generic never creates the physical
- * input device; exposes a "Nimbus4Linux" gamepad input device instead.
+ * input device; exposes a single "Steelseries Nimbus" gamepad input device
+ * instead.
  *
  * Experimental skeleton: see docs/dkms-approach.md
  */
@@ -82,7 +83,7 @@ static int nimbus_input_configured(struct hid_device *hdev,
 {
 	struct nimbus_data *nd = hid_get_drvdata(hdev);
 
-	hi->input->name = "Nimbus4Linux";
+	hi->input->name = "Steelseries Nimbus";
 	nd->input = hi->input;
 	return 0;
 }

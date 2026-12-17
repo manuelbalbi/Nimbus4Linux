@@ -74,8 +74,8 @@ make            # rileva automaticamente clang se il kernel è compilato con LLV
 Installazione via DKMS (versione del modulo == versione del progetto):
 
 ```bash
-sudo mkdir -p /usr/src/nimbus4linux-0.1.2
-sudo cp -r kernel/* /usr/src/nimbus4linux-0.1.2/
+sudo mkdir -p /usr/src/nimbus4linux-0.2.0
+sudo cp -r kernel/* /usr/src/nimbus4linux-0.2.0/
 sudo dkms add nimbus4linux/0.1.2
 sudo dkms build nimbus4linux/0.1.2
 sudo dkms install nimbus4linux/0.1.2
