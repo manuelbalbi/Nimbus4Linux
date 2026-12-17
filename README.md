@@ -48,12 +48,21 @@ cargo build --release
 Lo script:
 
 - installa il binario in `/usr/local/bin/nimbus4linux`
-- installa la regola udev `udev/99-nimbus4linux.rules`
+- installa la regola udev `udev/99-nimbus4linux.rules` (usa `HID_NAME` per
+  riconoscere il Nimbus e assegna `/dev/hidrawX` al gruppo `input`)
 - carica il modulo `uinput`
 - aggiunge l'utente al gruppo `input`
 - installa e avvia l'unità utente `nimbus4linux.service`
 
 Dopo l'installazione serve un logout/login per applicare il gruppo `input`.
+Se il servizio fallisce con `Permission denied` su `/dev/hidrawX`, ricarica le regole:
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw
+ls -la /dev/hidraw*   # il nodo del Nimbus deve essere root:input 660
+systemctl --user restart nimbus4linux.service
+```
 
 ## Uso manuale
 

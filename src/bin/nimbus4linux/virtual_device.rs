@@ -58,7 +58,9 @@ impl VirtualController {
             builder = builder.with_absolute_axis(axis)?;
         }
 
-        let device = builder.build().context("creazione del device uinput fallita")?;
+        let device = builder
+            .build()
+            .context("creazione del device uinput fallita (controlla /dev/uinput e il gruppo input)")?;
 
         Ok(Self {
             device,
