@@ -3,10 +3,9 @@
 # /dev/uinput: necessario per creare il controller virtuale
 KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"
 
-# /dev/hidrawX del controller Nimbus.
-# HID_NAME arriva dall'uevent del kernel (es. "Nimbus"); ATTRS{name} non esiste
-# per i controller Bluetooth gestiti da hid-generic.
-KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ENV{HID_NAME}=="*Nimbus*", MODE="0660", GROUP="input", TAG+="uaccess"
+# /dev/hidrawX: gruppo input + ACL per l'utente della sessione attiva (uaccess),
+# così il servizio funziona anche prima di un re-login nel gruppo input.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", MODE="0660", GROUP="input", TAG+="uaccess"
 
 # Nascondi il Nimbus fisico a SDL/Steam (enumerano solo ID_INPUT_JOYSTICK=1).
 # Il nostro servizio apre i nodi direttamente, quindi non è influenzato.
