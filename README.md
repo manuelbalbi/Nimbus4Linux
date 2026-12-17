@@ -4,118 +4,93 @@
 
 [Italiano](README.it.md) | English
 
-Turns your **SteelSeries Nimbus** controller (Bluetooth, Model GC-00004) into a Linux virtual controller named **Nimbus4Linux**, hiding the physical device from other applications (SDL, Steam, etc.). It runs in the background as a user service and shows an icon in the system tray.
-The Nimbus controller, launched in 2015, was designed as an MFi device and is therefore only compatible with Apple devices. This project aims to make the controller work under Linux.
+Makes the **SteelSeries Nimbus** controller (Bluetooth, Model GC-00004) work on Linux as a normal gamepad, through a small HID kernel driver distributed with DKMS.
+The Nimbus, launched in 2015, was designed as an MFi device and is therefore only compatible with Apple devices. This project implements its HID handling for Linux.
 
 ## How it works
 
-1. **Discovery** – Scans the HID devices for one with "Nimbus" in the product name and opens its `/dev/hidrawX`.
-2. **Capture** – Reads raw HID reports from the hidraw node and decodes them automatically using the device's *HID report descriptor*
-   (`HIDIOCGRDESC`): buttons, analog axes and hat switches are recognized without any hardcoded layout.
-3. **Hiding the physical controller** – Takes an exclusive grab (`EVIOCGRAB`) on every `/dev/input/eventX` node of the Nimbus: SDL, Steam and other evdev applications no longer receive its events. Additionally, a udev rule clears `ID_INPUT_JOYSTICK` on the physical device, so SDL/Steam do not even list it as a controller (our service opens the nodes directly and is unaffected).
-4. **Virtual controller** – Creates a `uinput` device named **Nimbus4Linux** with the same capabilities as a gamepad and forwards all captured events to it.
-5. **Background** – With `--daemon` it forks into the background, or it runs in the foreground under systemd (`nimbus4linux.service`, user unit).
-6. **Tray** – Exposes a StatusNotifierItem (`ksni`) with status and a menu (Restart service / Quit). On GNOME the *AppIndicator and KStatusNotifierItem Support* extension is required; KDE, Xfce and others support it natively.
+1. **Kernel HID driver** – The `nimbus4linux_hid` module matches the Nimbus HID device (`HID_BLUETOOTH_DEVICE(0x0111, 0x1420)`). A HID device can only have one driver, so `hid-generic` never binds: the controller exists exactly once, as a single input device named **"Steelseries Nimbus"**.
+2. **No hiding needed** – There is no physical "Nimbus" input node to hide, so no `EVIOCGRAB` and no udev hacks on `ID_INPUT_JOYSTICK`: SDL, Steam and games see only the one real device.
+3. **Correct mapping** – On top of the standard `hid-input` handling, the driver fixes up:
+   - d-pad: four separate Generic Desktop fields (0x90–0x93) combined into `ABS_HAT0X/Y`
+   - menu button: Consumer AC Home (0x223) → `BTN_START`
+   - right stick: `Z`/`Rz` exposed as `ABS_RX`/`ABS_RY`
+   - Y and RY inverted (the controller reports "up" as positive, evdev expects negative)
+4. **SDL mapping** – The installer also writes `~/.config/environment.d/50-nimbus4linux.conf` with `SDL_GAMECONTROLLERCONFIG`, so bundled SDLs (e.g. Steam) use the d-pad as a proper hat.
+5. **Icons** – The installer registers the project icons in the freedesktop `hicolor` theme.
 
 ## Requirements
 
-- Rust (edition 2021)
-- Linux with `uinput` and `hidraw`
+- Linux kernel headers for the running kernel (`/lib/modules/$(uname -r)/build`)
+- `dkms`
+- `input` group (or the udev ACL provided by the installed rules)
 - Nimbus controller paired over Bluetooth
-- `input` group (for `/dev/uinput`, `/dev/hidrawX` and `/dev/input/eventX`)
+- Rust (only for the userspace tools/tests)
 
-## Building
+## Installation
 
 ```bash
+./install.sh            # bash installer (recommended on this branch)
+# or
+./install.fish          # fish equivalent
+```
+
+`install.sh`:
+
+- builds the userspace tools
+- installs the udev rules
+- installs the icons
+- installs the SDL mapping
+- installs the kernel module via DKMS (removing any stale build first)
+
+Then **reboot** (or disconnect/reconnect the controller) so the driver binds to the Nimbus.
+
+Uninstall:
+
+```bash
+./install.sh --uninstall
+```
+
+## Building from source
+
+```bash
+# userspace tools
 cargo build --release
+
+# kernel module (auto-detects clang-built kernels such as CachyOS)
+cd kernel && make
 ```
 
-## Installing as a service
+## Verifying
 
 ```bash
-./install.fish
+# the device must be bound to our driver
+ls /sys/bus/hid/drivers/nimbus4linux/
+
+# single input device, named "Steelseries Nimbus"
+cat /proc/bus/input/devices | grep -A6 "Steelseries Nimbus"
+
+# test buttons, d-pad and sticks
+evtest
 ```
 
-The script:
+In Steam the controller appears as `Steelseries Nimbus` and is usable out of the box; if the d-pad is not recognized, reset the device layout in Steam (Settings → Controller).
 
-- installs the binary to `/usr/local/bin/nimbus4linux`
-- installs the udev rule `udev/99-nimbus4linux.rules` (matches the Nimbus by
-  `HID_NAME` and assigns `/dev/hidrawX` to the `input` group)
-- loads the `uinput` module
-- adds the user to the `input` group
-- installs and starts the user unit `nimbus4linux.service`
+## Troubleshooting
 
-After installing, log out and back in for the `input` group to take effect.
-If the service fails with `Permission denied` on `/dev/hidrawX`, reload the rules:
-
-```bash
-sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=hidraw
-ls -la /dev/hidraw*   # the Nimbus node must be root:input 660
-systemctl --user restart nimbus4linux.service
-```
-
-If the node permissions are correct but the service still reports
-`Permission denied`, the `input` group is not active in the `systemd --user`
-manager session (it inherits the groups from login): log out and back in.
-
-## Manual usage
-
-```bash
-# List HID devices
-./target/release/nimbus4linux --list
-
-# Run in foreground (useful for debugging)
-./target/release/nimbus4linux
-
-# Debug: print raw HID reports
-./target/release/nimbus4linux --dump
-
-# Run in background
-./target/release/nimbus4linux --daemon
-
-# Options
---no-grab    do not hide the physical controller
---no-tray    no tray icon
---name NAME  name of the virtual controller (default Nimbus4Linux)
-```
-
-With systemd:
-
-```bash
-systemctl --user status nimbus4linux.service
-systemctl --user restart nimbus4linux.service
-journalctl --user -u nimbus4linux.service -f
-```
-
-## Verifying the virtual controller
-
-```bash
-# The virtual device should appear here
-cat /proc/bus/input/devices | grep -A5 Nimbus4Linux
-
-# Input test
-evtest            # select "Nimbus4Linux"
-jstest /dev/input/jsX
-```
-
-## Project structure
-
-```
-src/bin/nimbus4linux/
-├── main.rs            # orchestration, CLI, daemon, tray
-├── controller.rs      # Nimbus discovery, hidraw, report decoding
-├── descriptor.rs      # HID report descriptor parser
-├── grab.rs            # EVIOCGRAB to hide the physical device
-├── tray.rs            # StatusNotifierItem icon and menu
-└── virtual_device.rs  # "Nimbus4Linux" uinput virtual controller
-src/bin/device-finder.rs  # HID device listing utility
-systemd/nimbus4linux.service
-udev/99-nimbus4linux.rules
-install.fish  (installation)
-run.fish / run.sh  (quick run)
-debug.fish / debug.sh  (diagnostics)
-```
+- **The old "Nimbus" device is still there**: it means `hid-generic` owns the device. Reconnect Bluetooth, or:
+  ```bash
+  echo 0005:0111:1420.0011 | sudo tee /sys/bus/hid/drivers/hid-generic/unbind
+  echo 0005:0111:1420.0011 | sudo tee /sys/bus/hid/drivers/nimbus4linux/bind
+  ```
+- **Code changes are not applied**: DKMS can reuse a stale build tree. Always remove and re-add the package (`install.sh` does this), or:
+  ```bash
+  sudo dkms remove -m nimbus4linux -v 0.2.0 --all
+  sudo dkms add -m nimbus4linux -v 0.2.0
+  sudo dkms install -m nimbus4linux -v 0.2.0
+  sudo reboot
+  ```
+- **Steam does not see the d-pad**: reset the controller layout in Steam, and make sure the SDL mapping file is installed (re-login required for `environment.d`).
 
 ## Nimbus controller mapping
 
@@ -136,21 +111,33 @@ Verified on a real Nimbus:
 | left stick | X, Y | ABS_X, ABS_Y |
 | right stick | Z, Rz | ABS_RX, ABS_RY |
 
-The Y (and Rz) axis is inverted because the controller reports "up" as positive
-while evdev uses negative.
+## Project structure
+
+```
+kernel/
+├── nimbus4linux_hid.c   # HID kernel driver
+├── Makefile             # kbuild (auto LLVM detection)
+└── dkms.conf            # DKMS package
+src/bin/nimbus4linux/    # userspace daemon (fallback, no tray on this branch)
+src/bin/device-finder.rs # HID device listing utility
+packaging/50-nimbus4linux.conf  # SDL controller mapping
+udev/99-nimbus4linux.rules
+systemd/nimbus4linux.service    # only for the userspace daemon
+install.sh / install.fish
+run.fish / run.sh, debug.fish / debug.sh
+docs/dkms-approach.md          # design notes
+```
 
 ## Notes and limitations
 
-- The physical controller is hidden from *event readers* (SDL, Steam, games) via `EVIOCGRAB`. Some applications may still list it in their settings while an already-open file descriptor exists; restarting the app or reconnecting solves it.
-- Button mapping follows the standard HID order from the descriptor (`BUTTON_MAP` in `controller.rs`): if your Nimbus reports buttons in a different order, just edit that table.
-- `systemctl --user` requires an active user session (DBus); the tray requires the graphical environment (`DISPLAY`/`WAYLAND_DISPLAY`).
-- Running as root is not necessary when the `input` group is configured.
-- Battery level detection would require reverse engineering.
+- Battery level is not exposed by this controller under Linux (no HID battery field, no BlueZ battery): reading it would require reverse engineering.
+- Steam's controller UI always shows its built-in generic icon; per-device custom icons are not supported by Steam.
+- This branch is experimental: the kernel approach replaces the userspace daemon of `master`. The two must not run together.
+- Tested with Steam on CachyOS.
 
 ## Disclaimer
 
 This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
-Stylized controller icons created using Google Gemini based on a reference photo of the SteelSeries Nimbus controller.
 
 The current version is **0.2.0**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
