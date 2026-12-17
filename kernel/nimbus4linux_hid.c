@@ -84,6 +84,9 @@ static int nimbus_input_configured(struct hid_device *hdev,
 	struct nimbus_data *nd = hid_get_drvdata(hdev);
 
 	hi->input->name = "Steelseries Nimbus";
+	/* The d-pad fields are declared 0..255 but we report -1..1. */
+	input_set_abs_params(hi->input, ABS_HAT0X, -1, 1, 0, 0);
+	input_set_abs_params(hi->input, ABS_HAT0Y, -1, 1, 0, 0);
 	nd->input = hi->input;
 	return 0;
 }
