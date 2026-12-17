@@ -1,4 +1,4 @@
-<img src="assets/nimbus4linux.svg" width="96" alt="Nimbus4Linux">
+<img src="assets/Nimbus.png" width="96" alt="Nimbus4Linux">
 
 # Nimbus4Linux
 
