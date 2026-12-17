@@ -47,7 +47,7 @@ cargo build --release
 ## Installazione come servizio
 
 ```bash
-./install.sh
+./install.fish
 ```
 
 Lo script:
