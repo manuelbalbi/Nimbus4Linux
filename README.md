@@ -38,7 +38,7 @@ In short: the SDL mapping fixes the **interpretation** in Steam, the driver fixe
 - `dkms`
 - `input` group (or the udev ACL provided by the installed rules)
 - Nimbus controller paired over Bluetooth
-- Rust (only for the userspace tools/tests)
+- Rust (the installers build the userspace tools)
 
 ## Installation
 
@@ -62,6 +62,8 @@ Uninstall:
 
 ```bash
 ./install.sh --uninstall
+# or
+./install.fish --uninstall
 ```
 
 ### Packaging
@@ -69,6 +71,10 @@ Uninstall:
 - **Arch**: `packaging/arch/PKGBUILD` (`makepkg -si`)
 - **Debian/Ubuntu**: `debian/` (`dpkg-buildpackage -us -uc -b`)
 - **Fedora/RHEL**: `packaging/rpm/nimbus4linux.spec` (`rpmbuild -ba`)
+
+The packages install the DKMS driver, udev rules, SDL mapping and icons; the
+userspace daemon (`src/bin/nimbus4linux`) and its systemd unit remain optional
+and are not installed.
 
 Flatpak and AppImage are not suitable for this project: they sandbox userspace
 applications and cannot install kernel modules, DKMS sources or udev rules.
@@ -107,9 +113,9 @@ In Steam the controller appears as `Steelseries Nimbus` and is usable out of the
   ```
 - **Code changes are not applied**: DKMS can reuse a stale build tree. Always remove and re-add the package (`install.sh` does this), or:
   ```bash
-  sudo dkms remove -m nimbus4linux -v 0.2.0 --all
-  sudo dkms add -m nimbus4linux -v 0.2.0
-  sudo dkms install -m nimbus4linux -v 0.2.0
+  sudo dkms remove -m nimbus4linux -v 0.2.1 --all
+  sudo dkms add -m nimbus4linux -v 0.2.1
+  sudo dkms install -m nimbus4linux -v 0.2.1
   sudo reboot
   ```
 - **Steam does not see the d-pad**: reset the controller layout in Steam, and make sure the SDL mapping file is installed (re-login required for `environment.d`).
@@ -144,7 +150,7 @@ src/bin/nimbus4linux/    # userspace daemon (fallback, no tray)
 src/bin/device-finder.rs # HID device listing utility
 packaging/50-nimbus4linux.conf  # SDL controller mapping
 udev/99-nimbus4linux.rules
-systemd/nimbus4linux.service    # only for the userspace daemon
+systemd/nimbus4linux.service    # optional, only for the userspace daemon
 install.sh / install.fish
 run.fish / run.sh, debug.fish / debug.sh
 docs/dkms-approach.md          # design notes
@@ -161,7 +167,7 @@ docs/dkms-approach.md          # design notes
 
 This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
 
-The current version is **0.2.0**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
+The current version is **0.2.1**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
 ## License
 

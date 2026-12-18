@@ -181,6 +181,9 @@ static struct hid_driver nimbus_driver = {
 };
 module_hid_driver(nimbus_driver);
 
+/* Il progetto è BSD-3-Clause; "Dual BSD/GPL" è richiesto per usare
+ * simboli GPL-only del kernel (es. hid_hw_start).
+ */
 MODULE_LICENSE("Dual BSD/GPL");
 MODULE_AUTHOR("Manuel Balbi");
 MODULE_DESCRIPTION("HID driver for the SteelSeries Nimbus controller");

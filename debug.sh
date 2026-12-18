@@ -1,5 +1,6 @@
 #!/bin/bash
 # Script di diagnostica per Nimbus4Linux.
+cd "$(dirname "$0")" || exit 1
 
 echo "Nimbus4Linux - Diagnostica"
 echo "=========================="
@@ -33,8 +34,30 @@ echo "5. Gruppi dell'utente"
 groups
 
 echo
-echo "6. Controller virtuali esistenti"
-grep -l "Nimbus4Linux" /proc/bus/input/devices 2>/dev/null && echo "  trovato" || echo "  nessun device virtuale attivo"
+echo "6. Controller Nimbus esistenti"
+if grep -Eq "Steelseries Nimbus|Nimbus4Linux" /proc/bus/input/devices 2>/dev/null; then
+    grep -E -A6 "Steelseries Nimbus|Nimbus4Linux" /proc/bus/input/devices
+else
+    echo "  nessun device Nimbus attivo"
+fi
+
+echo
+echo "7. Driver DKMS"
+if command -v dkms &>/dev/null; then
+    dkms status
+else
+    echo "  dkms non installato"
+fi
+if lsmod | grep -q nimbus4linux; then
+    echo "  modulo caricato"
+else
+    echo "  modulo non caricato"
+fi
+if [ -d /sys/bus/hid/drivers/nimbus4linux ]; then
+    ls /sys/bus/hid/drivers/nimbus4linux/
+else
+    echo "  driver nimbus4linux non registrato"
+fi
 
 echo
 echo "Diagnostica completata."

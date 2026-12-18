@@ -1,10 +1,11 @@
 #!/bin/sh
 set -e
 
-VERSION=0.2.0
-
 if [ "$1" = "remove" ] && command -v dkms >/dev/null 2>&1; then
-    dkms remove -m nimbus4linux -v "$VERSION" --all || true
+    VERSION=$(sed -n 's/^PACKAGE_VERSION="\([^"]*\)"/\1/p' /usr/src/nimbus4linux-*/dkms.conf 2>/dev/null | head -n1)
+    if [ -n "$VERSION" ]; then
+        dkms remove -m nimbus4linux -v "$VERSION" --all || true
+    fi
 fi
 
 #DEBHELPER#

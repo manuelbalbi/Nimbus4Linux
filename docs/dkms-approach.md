@@ -1,18 +1,19 @@
 # Approccio DKMS (sperimentale)
 
-Questo branch esplora la realizzazione di Nimbus4Linux come modulo kernel
-distribuito via DKMS, in alternativa (o in aggiunta) al daemon userspace
-basato su `hidraw` + `uinput`.
+Questo documento descrive la realizzazione di Nimbus4Linux come modulo kernel
+distribuito via DKMS, in alternativa al daemon userspace basato su
+`hidraw` + `uinput`.
 
 ## Idea
 
 Un vero **driver HID** che si aggancia al controller Nimbus
 (`HID_ID=0005:00000111:00001420`, bus Bluetooth):
 
-- `hid_parse` / `hid_open`: legge il report descriptor fornito dal device
-- registra un `input_dev` chiamato **Nimbus4Linux** con le capability corrette
+- `hid_parse` / `hid_hw_start`: legge il report descriptor fornito dal device
+  e registra l'input device
+- registra un `input_dev` chiamato **Steelseries Nimbus** con le capability corrette
   (`EV_KEY` per A/B/X/Y/L1/R1/L2/R2/menu, `EV_ABS` per stick e d-pad)
-- `hid_remove`: deregistra input device e driver
+- `hid_hw_stop` alla rimozione: deregistra input device e driver
 
 Esempi nel kernel da cui prendere spunto: `drivers/hid/hid-nintendo.c`,
 `hid-playstation.c`, `hid-logitech-hidpp.c`.
@@ -26,8 +27,9 @@ modulo fa il bind al Nimbus:
 - il nodo `/dev/input/eventX` fisico **non esiste**
 - SDL/Steam vedono solo il device creato dal nostro driver
 
-Quindi `EVIOCGRAB`, la regola udev su `ID_INPUT_JOYSTICK` e i permessi
-`hidraw`/`uinput` diventano inutili.
+Quindi `EVIOCGRAB` e le regole udev che nascondono il device diventano
+inutili; restano utili solo le regole di permesso per il daemon opzionale
+(`hidraw`/`uinput`).
 
 ## Pro
 
@@ -42,7 +44,6 @@ Quindi `EVIOCGRAB`, la regola udev su `ID_INPUT_JOYSTICK` e i permessi
 - Le API interne del kernel cambiano: manutenzione continua
 - Un bug nel modulo = kernel oops/panic, debug più difficile
 - Servono header del kernel e privilegi root per installare
-- La tray (icona nella barra) resta comunque un piccolo processo userspace
 - Test difficile senza hardware reale collegato
 
 ## Alternative intermedie
@@ -53,16 +54,17 @@ Quindi `EVIOCGRAB`, la regola udev su `ID_INPUT_JOYSTICK` e i permessi
 2. **unbind di hid-generic**: `echo <HID_ID> > /sys/bus/hid/drivers/hid-generic/unbind`
    da un servizio system con root; elimina il nodo fisico senza scrivere un
    modulo kernel. Più semplice del DKMS, ma meno elegante.
-3. **Stato attuale (master)**: daemon userspace `hidraw` + `uinput` + `EVIOCGRAB`.
+3. **Approccio precedente**: daemon userspace `hidraw` + `uinput` +
+   `EVIOCGRAB` (oggi fallback opzionale, senza tray).
 
-## Piano proposto per il branch
+## Piano di implementazione
 
 1. Skeleton modulo `nimbus4linux_hid.c` con match table 0111:1420
 2. `dkms.conf` + `Makefile` (obj-m)
 3. Parsing report: si appoggia a `hidinput` per gli assi/pulsanti standard,
    con fixup custom per d-pad (0x90-0x93) e menu (0x223)
 4. Confronto test con il daemon userspace su hardware reale
-5. Dashboard/tray: rimossa su questo branch (il modulo kernel non ne ha bisogno)
+5. Dashboard/tray: rimossa (il modulo kernel non ne ha bisogno)
 
 ## Compilazione
 
@@ -71,21 +73,21 @@ cd kernel
 make            # rileva automaticamente clang se il kernel è compilato con LLVM
 ```
 
-Installazione rapida (bash, consigliata su questo branch):
+Installazione rapida (bash, consigliata):
 
 ```bash
-./install.sh              # modulo DKMS + udev + mapping SDL
+./install.sh              # modulo DKMS + udev + icone + mapping SDL
 ./install.sh --uninstall  # rimozione
 ```
 
 Oppure a mano via DKMS (versione del modulo == versione del progetto):
 
 ```bash
-sudo mkdir -p /usr/src/nimbus4linux-0.2.0
-sudo cp -r kernel/* /usr/src/nimbus4linux-0.2.0/
-sudo dkms add nimbus4linux/0.1.2
-sudo dkms build nimbus4linux/0.1.2
-sudo dkms install nimbus4linux/0.1.2
+sudo mkdir -p /usr/src/nimbus4linux-0.2.1
+sudo cp -r kernel/* /usr/src/nimbus4linux-0.2.1/
+sudo dkms add nimbus4linux/0.2.1
+sudo dkms build nimbus4linux/0.2.1
+sudo dkms install nimbus4linux/0.2.1
 sudo modprobe nimbus4linux_hid
 ```
 
@@ -94,12 +96,12 @@ Per verificare che il driver abbia preso il controller al posto di hid-generic:
 ```bash
 ls -l /sys/bus/hid/drivers/hid-generic/ | grep 0111
 ls -l /sys/bus/hid/drivers/nimbus4linux/ 2>/dev/null
-cat /proc/bus/input/devices | grep -A5 Nimbus4Linux
+cat /proc/bus/input/devices | grep -A6 "Steelseries Nimbus"
 ```
 
 ## Stato
 
 - Skeleton del driver HID implementato (`kernel/nimbus4linux_hid.c`) e
   compilato senza warning contro il kernel CachyOS 7.3.9 (clang).
-- Tray rimossa dal daemon userspace su questo branch.
-- Da testare su hardware reale (bind, mappatura, reconnect Bluetooth).
+- Tray rimossa dal daemon userspace.
+- Testato su hardware reale con Steam su CachyOS (bind e mappatura).

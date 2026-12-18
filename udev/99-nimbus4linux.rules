@@ -6,8 +6,3 @@ KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="stati
 # /dev/hidrawX: gruppo input + ACL per l'utente della sessione attiva (uaccess),
 # così il servizio funziona anche prima di un re-login nel gruppo input.
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", MODE="0660", GROUP="input", TAG+="uaccess"
-
-# Nascondi il Nimbus fisico a SDL/Steam (enumerano solo ID_INPUT_JOYSTICK=1).
-# Il nostro servizio apre i nodi direttamente, quindi non è influenzato.
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Nimbus", ENV{ID_INPUT_JOYSTICK}="0"
-SUBSYSTEM=="input", KERNEL=="js*", ATTRS{name}=="Nimbus", ENV{ID_INPUT_JOYSTICK}="0"

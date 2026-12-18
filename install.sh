@@ -2,7 +2,7 @@
 # Installa (o disinstalla) Nimbus4Linux - driver HID via DKMS.
 #
 # Uso:
-#   ./install.sh              installa modulo, regole udev e mapping SDL
+#   ./install.sh              installa modulo, regole udev, icone e mapping SDL
 #   ./install.sh --uninstall  rimuove tutto
 set -euo pipefail
 
@@ -10,6 +10,11 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG="nimbus4linux"
 MODULE="nimbus4linux_hid"
 VERSION="$(grep -m1 '^version' "$PROJECT_DIR/Cargo.toml" | cut -d'"' -f2)"
+DKMS_VERSION="$(sed -n 's/^PACKAGE_VERSION="\([^"]*\)"/\1/p' "$PROJECT_DIR/kernel/dkms.conf")"
+if [ "$VERSION" != "$DKMS_VERSION" ]; then
+    echo "Errore: versione in Cargo.toml ($VERSION) diversa da kernel/dkms.conf ($DKMS_VERSION)" >&2
+    exit 1
+fi
 SRC_DIR="/usr/src/${PKG}-${VERSION}"
 UDEV_RULE="/etc/udev/rules.d/99-nimbus4linux.rules"
 SDL_MAPPING="$HOME/.config/environment.d/50-nimbus4linux.conf"

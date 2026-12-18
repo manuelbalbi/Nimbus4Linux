@@ -1,4 +1,10 @@
 #!/usr/bin/make -f
+# Unica fonte della versione DKMS: kernel/dkms.conf.
+VERSION := $(shell sed -n 's/^PACKAGE_VERSION="\([^"]*\)"/\1/p' kernel/dkms.conf)
+ifeq ($(VERSION),)
+$(error PACKAGE_VERSION non trovata in kernel/dkms.conf)
+endif
+
 %:
 	dh $@
 
@@ -7,3 +13,8 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 	# Nessuna suite di test da eseguire durante la build del pacchetto.
+
+override_dh_auto_install:
+	install -Dm644 kernel/nimbus4linux_hid.c debian/nimbus4linux-dkms/usr/src/nimbus4linux-$(VERSION)/nimbus4linux_hid.c
+	install -Dm644 kernel/Makefile debian/nimbus4linux-dkms/usr/src/nimbus4linux-$(VERSION)/Makefile
+	install -Dm644 kernel/dkms.conf debian/nimbus4linux-dkms/usr/src/nimbus4linux-$(VERSION)/dkms.conf

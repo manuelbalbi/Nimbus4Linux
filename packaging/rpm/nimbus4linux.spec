@@ -1,7 +1,8 @@
 %global modname nimbus4linux
 
 Name:           nimbus4linux
-Version:        0.2.0
+# Deve corrispondere a Cargo.toml e kernel/dkms.conf.
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        HID kernel driver for the SteelSeries Nimbus controller
 License:        BSD-3-Clause
@@ -19,8 +20,8 @@ binds to the device (so hid-generic never creates the physical input
 node), fixes d-pad, menu button and right-stick mappings and names the
 device "Steelseries Nimbus".
 
-It also installs the udev rules, the SDL controller mapping, the user
-systemd unit for the optional userspace daemon and the project icons.
+It also installs the udev rules, the SDL controller mapping and the
+project icons.
 
 %prep
 %setup -q -n Nimbus4Linux-%{version}
@@ -36,7 +37,6 @@ install -m644 kernel/dkms.conf %{buildroot}/usr/src/%{modname}-%{version}/
 
 install -Dm644 udev/99-nimbus4linux.rules %{buildroot}/usr/lib/udev/rules.d/99-nimbus4linux.rules
 install -Dm644 packaging/50-nimbus4linux.conf %{buildroot}/usr/lib/environment.d/50-nimbus4linux.conf
-install -Dm644 systemd/nimbus4linux.service %{buildroot}/usr/lib/systemd/user/nimbus4linux.service
 
 for size in 16 22 24 32 48 64 128 256; do
   install -Dm644 assets/nimbus4linux-$size.png \
@@ -58,9 +58,11 @@ fi
 /usr/src/%{modname}-%{version}
 /usr/lib/udev/rules.d/99-nimbus4linux.rules
 /usr/lib/environment.d/50-nimbus4linux.conf
-/usr/lib/systemd/user/nimbus4linux.service
 /usr/share/icons/hicolor/*/apps/nimbus4linux.png
 
 %changelog
+* Fri Dec 18 2026 Manuel Balbi <manuel.balbi@icloud.com> - 0.2.1-1
+- Release 0.2.1: riferimenti interni allineati.
+
 * Fri Dec 18 2026 Manuel Balbi <manuel.balbi@icloud.com> - 0.2.0-1
 - Initial RPM packaging.

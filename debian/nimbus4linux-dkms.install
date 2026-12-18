@@ -1,6 +1,3 @@
-kernel/nimbus4linux_hid.c usr/src/nimbus4linux-0.2.0
-kernel/Makefile usr/src/nimbus4linux-0.2.0
-kernel/dkms.conf usr/src/nimbus4linux-0.2.0
 udev/99-nimbus4linux.rules usr/lib/udev/rules.d
 packaging/50-nimbus4linux.conf usr/lib/environment.d
 assets/nimbus4linux-16.png usr/share/icons/hicolor/16x16/apps/nimbus4linux.png

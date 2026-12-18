@@ -1,8 +1,18 @@
+# La versione viene letta da dkms.conf per non duplicarla nel PKGBUILD.
+_version() {
+  sed -n 's/^PACKAGE_VERSION="\([^"]*\)"/\1/p' /usr/src/nimbus4linux-*/dkms.conf 2>/dev/null | head -n1
+}
+
 post_install() {
-  # La versione deve corrispondere a pkgver/PACKAGE_VERSION di dkms.conf.
-  dkms add -m nimbus4linux -v 0.2.0 || true
-  dkms build -m nimbus4linux -v 0.2.0 || true
-  dkms install -m nimbus4linux -v 0.2.0 || true
+  local version
+  version=$(_version)
+  if [ -z "$version" ]; then
+    echo "Nimbus4Linux: impossibile determinare la versione da dkms.conf" >&2
+    return 1
+  fi
+  dkms add -m nimbus4linux -v "$version" || true
+  dkms build -m nimbus4linux -v "$version" || true
+  dkms install -m nimbus4linux -v "$version" || true
   echo "Nimbus4Linux: riavvia (o riconnetti il controller) per agganciare il driver."
 }
 
@@ -11,5 +21,8 @@ post_upgrade() {
 }
 
 pre_remove() {
-  dkms remove -m nimbus4linux -v 0.2.0 --all || true
+  local version
+  version=$(_version)
+  [ -n "$version" ] || return 0
+  dkms remove -m nimbus4linux -v "$version" --all || true
 }

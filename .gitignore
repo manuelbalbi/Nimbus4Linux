@@ -1,42 +1,26 @@
-# Build
+# Build Rust
 /target
 
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-.eggs/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual environments
-venv/
-virtualenv/
-ENV/
-.env
-.env*
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS generated files
-.DS_Store
-Thumbs.db
+# Build modulo kernel
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+.module-common.o
+modules.order
+Module.symvers
+.tmp_versions/
 
 # makepkg
 /packaging/arch/src/
 /packaging/arch/pkg/
 *.pkg.tar.*
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
