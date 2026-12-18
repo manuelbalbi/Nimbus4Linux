@@ -15,4 +15,5 @@ hidapi = "2.6"
 ksni = "0.3"
 libc = "0.2"
 nix = { version = "0.29", features = ["ioctl", "fs"] }
+png = "0.17"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "signal", "time"] }

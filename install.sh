@@ -2,7 +2,7 @@
 # Installa (o disinstalla) Nimbus4Linux - driver HID via DKMS.
 #
 # Uso:
-#   ./install.sh              installa modulo, regole udev, icone e mapping SDL
+#   ./install.sh              installa driver, tool utente, tray, udev, icone e mapping SDL
 #   ./install.sh --uninstall  rimuove tutto
 set -euo pipefail
 
@@ -18,14 +18,31 @@ fi
 SRC_DIR="/usr/src/${PKG}-${VERSION}"
 UDEV_RULE="/etc/udev/rules.d/99-nimbus4linux.rules"
 SDL_MAPPING="$HOME/.config/environment.d/50-nimbus4linux.conf"
+BIN_DIR="/usr/bin"
+USER_UNIT_DIR="$HOME/.config/systemd/user"
 
 usage() {
     sed -n '2,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 uninstall() {
-    echo "==> Rimuovo il modulo DKMS ${PKG}/${VERSION}"
-    sudo dkms remove -m "$PKG" -v "$VERSION" --all 2>/dev/null || true
+    echo "==> Rimuovo i servizi utente"
+    if systemctl --user show-environment >/dev/null 2>&1; then
+        systemctl --user disable --now nimbus4linux-tray.service 2>/dev/null || true
+        systemctl --user disable --now nimbus4linux.service 2>/dev/null || true
+        systemctl --user daemon-reload || true
+    fi
+    pkill -f '(target/release|/usr/bin)/nimbus4linux-tray' 2>/dev/null || true
+    rm -f "$USER_UNIT_DIR/nimbus4linux.service" "$USER_UNIT_DIR/nimbus4linux-tray.service"
+
+    echo "==> Rimuovo gli eseguibili userspace"
+    sudo rm -f "$BIN_DIR/nimbus4linux" "$BIN_DIR/nimbus4linux-tray"
+
+    echo "==> Rimuovo il modulo DKMS ${PKG}"
+    while read -r old_version; do
+        [ -n "$old_version" ] || continue
+        sudo dkms remove -m "$PKG" -v "$old_version" --all 2>/dev/null || true
+    done < <(sudo dkms status 2>/dev/null | sed -n "s#^${PKG}/\([^,]*\),.*#\1#p" | sort -u)
     sudo rm -rf "$SRC_DIR"
 
     echo "==> Rimuovo la regola udev"
@@ -47,8 +64,25 @@ uninstall() {
 }
 
 install_all() {
-    echo "==> Build dell'eseguibile utente"
+    echo "==> Build degli eseguibili utente"
     cargo build --release --manifest-path "$PROJECT_DIR/Cargo.toml"
+
+    echo "==> Installo gli eseguibili userspace in ${BIN_DIR}"
+    sudo install -Dm755 "$PROJECT_DIR/target/release/nimbus4linux" "$BIN_DIR/nimbus4linux"
+    sudo install -Dm755 "$PROJECT_DIR/target/release/nimbus4linux-tray" "$BIN_DIR/nimbus4linux-tray"
+
+    echo "==> Installo le unit systemd utente"
+    install -Dm644 "$PROJECT_DIR/systemd/nimbus4linux.service" "$USER_UNIT_DIR/nimbus4linux.service"
+    install -Dm644 "$PROJECT_DIR/systemd/nimbus4linux-tray.service" "$USER_UNIT_DIR/nimbus4linux-tray.service"
+    if systemctl --user show-environment >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+        # Evita due tray contemporanei (es. avviato a mano).
+        pkill -f '(target/release|/usr/bin)/nimbus4linux-tray' 2>/dev/null || true
+        systemctl --user enable --now nimbus4linux-tray.service
+        echo "    tray abilitato; il daemon userspace resta disabilitato (confligge col driver kernel)."
+    else
+        echo "    sessione systemd utente non disponibile: unit installate ma non abilitate."
+    fi
 
     echo "==> Installo la regola udev"
     sudo install -Dm644 "$PROJECT_DIR/udev/99-nimbus4linux.rules" "$UDEV_RULE"

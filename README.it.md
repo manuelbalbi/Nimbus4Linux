@@ -50,7 +50,9 @@ In sintesi: il mapping SDL corregge l'**interpretazione** in Steam, il driver co
 
 `install.sh`:
 
-- compila gli strumenti userspace
+- compila e installa gli strumenti userspace (`nimbus4linux`, `nimbus4linux-tray`)
+- installa le unit systemd utente e abilita il servizio del tray (la unit del
+  daemon userspace viene installata ma lasciata disabilitata: confligge col driver kernel)
 - installa le regole udev
 - installa le icone
 - installa il mapping SDL
@@ -72,21 +74,23 @@ Quando il Nimbus è collegato via USB per la ricarica mentre il Bluetooth è att
 il driver aggancia anche l'interfaccia HID USB (`1038:1420`) e la espone solo come
 `hidraw`: non compare più come secondo controller in Steam.
 
-`nimbus4linux-tray` è uno StatusNotifierItem opzionale che mostra l'icona del
-Nimbus con lo stato di ricarica e Bluetooth:
+`install.sh` installa `nimbus4linux-tray` e abilita il suo servizio utente. Il
+tray mostra l'icona del Nimbus, `charging (USB)` quando il controller è
+collegato e lo stato del Bluetooth.
+
+Per eseguirlo senza servizio:
 
 ```bash
 cargo build --release --bin nimbus4linux-tray
 ./target/release/nimbus4linux-tray
 ```
 
-Per avviarlo automaticamente, installa il binario e la unit utente:
+La unit `nimbus4linux.service` (daemon userspace) viene installata ma non
+abilitata: confligge col driver kernel. Abilitala a mano solo se vuoi usare il
+daemon di fallback:
 
 ```bash
-sudo install -Dm755 target/release/nimbus4linux-tray /usr/bin/nimbus4linux-tray
-install -Dm644 systemd/nimbus4linux-tray.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now nimbus4linux-tray.service
+systemctl --user enable --now nimbus4linux.service
 ```
 
 ### Packaging
