@@ -64,6 +64,15 @@ Disinstallazione:
 ./install.sh --uninstall
 ```
 
+### Packaging
+
+- **Arch**: `packaging/arch/PKGBUILD` (`makepkg -si`)
+- **Debian/Ubuntu**: `debian/` (`dpkg-buildpackage -us -uc -b`)
+- **Fedora/RHEL**: `packaging/rpm/nimbus4linux.spec` (`rpmbuild -ba`)
+
+Flatpak e AppImage non sono adatti a questo progetto: sandboxano applicazioni
+userspace e non possono installare moduli kernel, sorgenti DKMS o regole udev.
+
 ## Compilazione dai sorgenti
 
 ```bash
