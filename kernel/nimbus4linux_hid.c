@@ -17,6 +17,7 @@
 #define DRIVER_NAME	"nimbus4linux"
 
 #define NIMBUS_VENDOR_ID	0x0111
+#define NIMBUS_USB_VENDOR_ID	0x1038
 #define NIMBUS_PRODUCT_ID	0x1420
 
 struct nimbus_data {
@@ -149,6 +150,21 @@ static int nimbus_probe(struct hid_device *hdev, const struct hid_device_id *id)
 		return ret;
 	}
 
+	/*
+	 * Il Nimbus via USB espone lo stesso HID del Bluetooth ma non invia
+	 * report di input: aggancialo solo come hidraw, senza creare un
+	 * secondo controller visibile a SDL/Steam.
+	 */
+	if (hdev->bus == BUS_USB) {
+		ret = hid_hw_start(hdev, HID_CONNECT_HIDRAW);
+		if (ret) {
+			hid_err(hdev, "HID hardware start failed\n");
+			return ret;
+		}
+		hid_info(hdev, "Nimbus4Linux: Nimbus USB nascosto (solo hidraw)\n");
+		return 0;
+	}
+
 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
 	if (ret) {
 		hid_err(hdev, "HID hardware start failed\n");
@@ -166,6 +182,7 @@ static void nimbus_remove(struct hid_device *hdev)
 
 static const struct hid_device_id nimbus_devices[] = {
 	{ HID_BLUETOOTH_DEVICE(NIMBUS_VENDOR_ID, NIMBUS_PRODUCT_ID) },
+	{ HID_USB_DEVICE(NIMBUS_USB_VENDOR_ID, NIMBUS_PRODUCT_ID) },
 	{ }
 };
 MODULE_DEVICE_TABLE(hid, nimbus_devices);

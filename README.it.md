@@ -9,8 +9,8 @@ Il controller Nimbus lanciato nel 2015 nasce come dispositivo MFi, pertanto comp
 
 ## Come funziona
 
-1. **Driver HID kernel** – Il modulo `nimbus4linux_hid` si aggancia al device HID del Nimbus (`HID_BLUETOOTH_DEVICE(0x0111, 0x1420)`). Un device HID può avere un solo driver, quindi `hid-generic` non viene mai caricato: il controller esiste una volta sola, come unico input device chiamato **"Steelseries Nimbus"**.
-2. **Niente da nascondere** – Non c'è alcun nodo input fisico "Nimbus" da occultare: niente `EVIOCGRAB` e niente hack udev su `ID_INPUT_JOYSTICK`. SDL, Steam e i giochi vedono solo il device reale.
+1. **Driver HID kernel** – Il modulo `nimbus4linux_hid` si aggancia al device HID del Nimbus (`HID_BLUETOOTH_DEVICE(0x0111, 0x1420)`; l'interfaccia USB di ricarica è `1038:1420`). Un device HID può avere un solo driver, quindi `hid-generic` non viene mai caricato: il controller esiste una volta sola, come unico input device chiamato **"Steelseries Nimbus"**.
+2. **Niente occultamento evdev** – Non c'è alcun nodo input fisico "Nimbus" da occultare: niente `EVIOCGRAB` e niente hack udev su `ID_INPUT_JOYSTICK`. SDL, Steam e i giochi vedono solo il device reale. L'interfaccia HID USB viene agganciata dal driver ed esposta solo come `hidraw`, quindi non compare come secondo controller.
 3. **Mappatura corretta** – Oltre alla gestione standard di `hid-input`, il driver corregge:
    - d-pad: quattro campi Generic Desktop separati (0x90–0x93) combinati in `ABS_HAT0X/Y`
    - tasto menu: Consumer AC Home (0x223) → `BTN_START`
@@ -66,6 +66,29 @@ Disinstallazione:
 ./install.fish --uninstall
 ```
 
+### Ricarica USB e tray (opzionali)
+
+Quando il Nimbus è collegato via USB per la ricarica mentre il Bluetooth è attivo,
+il driver aggancia anche l'interfaccia HID USB (`1038:1420`) e la espone solo come
+`hidraw`: non compare più come secondo controller in Steam.
+
+`nimbus4linux-tray` è uno StatusNotifierItem opzionale che mostra l'icona del
+Nimbus con lo stato di ricarica e Bluetooth:
+
+```bash
+cargo build --release --bin nimbus4linux-tray
+./target/release/nimbus4linux-tray
+```
+
+Per avviarlo automaticamente, installa il binario e la unit utente:
+
+```bash
+sudo install -Dm755 target/release/nimbus4linux-tray /usr/bin/nimbus4linux-tray
+install -Dm644 systemd/nimbus4linux-tray.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now nimbus4linux-tray.service
+```
+
 ### Packaging
 
 - **Arch**: `packaging/arch/PKGBUILD` (`makepkg -si`)
@@ -113,9 +136,9 @@ Su Steam il controller appare come `Steelseries Nimbus` ed è utilizzabile subit
   ```
 - **Le modifiche al codice non vengono applicate**: DKMS può riusare un albero di build stantio. Rimuovi e ri-aggiungi sempre il pacchetto (`install.sh` lo fa), oppure:
   ```bash
-  sudo dkms remove -m nimbus4linux -v 0.2.1 --all
-  sudo dkms add -m nimbus4linux -v 0.2.1
-  sudo dkms install -m nimbus4linux -v 0.2.1
+  sudo dkms remove -m nimbus4linux -v 0.2.3 --all
+  sudo dkms add -m nimbus4linux -v 0.2.3
+  sudo dkms install -m nimbus4linux -v 0.2.3
   sudo reboot
   ```
 - **Steam non vede il d-pad**: azzera il layout del controller in Steam e assicurati che il file di mapping SDL sia installato (serve un re-login per `environment.d`).
@@ -147,10 +170,12 @@ kernel/
 ├── Makefile             # kbuild (rilevamento LLVM automatico)
 └── dkms.conf            # pacchetto DKMS
 src/bin/nimbus4linux/    # daemon userspace (fallback, senza tray)
+src/bin/nimbus4linux-tray.rs # tray opzionale (stato ricarica/Bluetooth)
 src/bin/device-finder.rs # utility di elenco dispositivi HID
 packaging/50-nimbus4linux.conf  # mapping controller SDL
 udev/99-nimbus4linux.rules
 systemd/nimbus4linux.service    # opzionale, solo per il daemon userspace
+systemd/nimbus4linux-tray.service # autostart opzionale del tray
 install.sh / install.fish
 run.fish / run.sh, debug.fish / debug.sh
 docs/dkms-approach.md          # note di design
@@ -167,7 +192,7 @@ docs/dkms-approach.md          # note di design
 
 Questo progetto è stato creato con **OpenCode** usando il modello **SubQ Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
 
-La versione attuale è la **0.2.1**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
+La versione attuale è la **0.2.3**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
 
 ## Licenza
 

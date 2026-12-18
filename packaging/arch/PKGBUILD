@@ -1,6 +1,6 @@
 # Maintainer: Manuel Balbi <manuel.balbi@icloud.com>
 pkgname=nimbus4linux
-pkgver=0.2.1
+pkgver=0.2.3
 pkgrel=1
 pkgdesc="HID kernel driver (DKMS) for the SteelSeries Nimbus controller"
 arch=(any)

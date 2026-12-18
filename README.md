@@ -9,8 +9,8 @@ The Nimbus, launched in 2015, was designed as an MFi device and is therefore onl
 
 ## How it works
 
-1. **Kernel HID driver** – The `nimbus4linux_hid` module matches the Nimbus HID device (`HID_BLUETOOTH_DEVICE(0x0111, 0x1420)`). A HID device can only have one driver, so `hid-generic` never binds: the controller exists exactly once, as a single input device named **"Steelseries Nimbus"**.
-2. **No hiding needed** – There is no physical "Nimbus" input node to hide, so no `EVIOCGRAB` and no udev hacks on `ID_INPUT_JOYSTICK`: SDL, Steam and games see only the one real device.
+1. **Kernel HID driver** – The `nimbus4linux_hid` module matches the Nimbus HID device (`HID_BLUETOOTH_DEVICE(0x0111, 0x1420)`; the USB charging interface is `1038:1420`). A HID device can only have one driver, so `hid-generic` never binds: the controller exists exactly once, as a single input device named **"Steelseries Nimbus"**.
+2. **No evdev hiding** – There is no physical "Nimbus" input node to hide, so no `EVIOCGRAB` and no udev hacks on `ID_INPUT_JOYSTICK`: SDL, Steam and games see only the one real device. The USB HID interface is claimed by the driver and exposed only as `hidraw`, so it does not appear as a second controller.
 3. **Correct mapping** – On top of the standard `hid-input` handling, the driver fixes up:
    - d-pad: four separate Generic Desktop fields (0x90–0x93) combined into `ABS_HAT0X/Y`
    - menu button: Consumer AC Home (0x223) → `BTN_START`
@@ -66,6 +66,29 @@ Uninstall:
 ./install.fish --uninstall
 ```
 
+### USB charging and tray (optional)
+
+When the Nimbus is plugged in for charging while Bluetooth is active, the
+driver also claims the USB HID interface (`1038:1420`) and exposes it only as
+`hidraw`: it no longer appears as a second controller in Steam.
+
+`nimbus4linux-tray` is an optional StatusNotifierItem that shows the Nimbus
+icon with the charging and Bluetooth state:
+
+```bash
+cargo build --release --bin nimbus4linux-tray
+./target/release/nimbus4linux-tray
+```
+
+To autostart it, install the binary and the user unit:
+
+```bash
+sudo install -Dm755 target/release/nimbus4linux-tray /usr/bin/nimbus4linux-tray
+install -Dm644 systemd/nimbus4linux-tray.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now nimbus4linux-tray.service
+```
+
 ### Packaging
 
 - **Arch**: `packaging/arch/PKGBUILD` (`makepkg -si`)
@@ -113,9 +136,9 @@ In Steam the controller appears as `Steelseries Nimbus` and is usable out of the
   ```
 - **Code changes are not applied**: DKMS can reuse a stale build tree. Always remove and re-add the package (`install.sh` does this), or:
   ```bash
-  sudo dkms remove -m nimbus4linux -v 0.2.1 --all
-  sudo dkms add -m nimbus4linux -v 0.2.1
-  sudo dkms install -m nimbus4linux -v 0.2.1
+  sudo dkms remove -m nimbus4linux -v 0.2.3 --all
+  sudo dkms add -m nimbus4linux -v 0.2.3
+  sudo dkms install -m nimbus4linux -v 0.2.3
   sudo reboot
   ```
 - **Steam does not see the d-pad**: reset the controller layout in Steam, and make sure the SDL mapping file is installed (re-login required for `environment.d`).
@@ -147,10 +170,12 @@ kernel/
 ├── Makefile             # kbuild (auto LLVM detection)
 └── dkms.conf            # DKMS package
 src/bin/nimbus4linux/    # userspace daemon (fallback, no tray)
+src/bin/nimbus4linux-tray.rs # optional tray icon (charging/Bluetooth state)
 src/bin/device-finder.rs # HID device listing utility
 packaging/50-nimbus4linux.conf  # SDL controller mapping
 udev/99-nimbus4linux.rules
 systemd/nimbus4linux.service    # optional, only for the userspace daemon
+systemd/nimbus4linux-tray.service # optional tray autostart
 install.sh / install.fish
 run.fish / run.sh, debug.fish / debug.sh
 docs/dkms-approach.md          # design notes
@@ -167,7 +192,7 @@ docs/dkms-approach.md          # design notes
 
 This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
 
-The current version is **0.2.1**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
+The current version is **0.2.3**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
 ## License
 

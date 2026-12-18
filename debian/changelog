@@ -1,3 +1,9 @@
+nimbus4linux (0.2.3-1) unstable; urgency=medium
+
+  * USB Nimbus nascosto dal driver e tray icon.
+
+ -- Manuel Balbi <manuel.balbi@icloud.com>  Fri, 18 Dec 2026 17:12:13 +0100
+
 nimbus4linux (0.2.1-1) unstable; urgency=medium
 
   * Release 0.2.1: riferimenti interni allineati e versione DKMS centralizzata.

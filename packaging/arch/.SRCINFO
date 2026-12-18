@@ -1,6 +1,6 @@
 pkgbase = nimbus4linux
 	pkgdesc = HID kernel driver (DKMS) for the SteelSeries Nimbus controller
-	pkgver = 0.2.1
+	pkgver = 0.2.3
 	pkgrel = 1
 	url = https://github.com/manuelbalbi/Nimbus4Linux
 	install = nimbus4linux.install
