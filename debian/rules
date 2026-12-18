@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_build:
+	# Il modulo viene compilato da DKMS sulla macchina di destinazione.
+
+override_dh_auto_test:
+	# Nessuna suite di test da eseguire durante la build del pacchetto.

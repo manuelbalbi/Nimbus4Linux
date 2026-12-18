@@ -1,0 +1,49 @@
+# Maintainer: Manuel Balbi <manuel.balbi@icloud.com>
+pkgname=nimbus4linux
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="HID kernel driver (DKMS) and tools for the SteelSeries Nimbus controller"
+arch=(any)
+url="https://github.com/manuelbalbi/Nimbus4Linux"
+license=(BSD-3-Clause)
+depends=(dkms)
+makedepends=(git cargo)
+source=("git+$url.git#branch=dkms")
+sha256sums=(SKIP)
+install=$pkgname.install
+# Il C di hidapi compilato con LTO di GCC non è leggibile da lld (linker di Rust).
+options=(!lto)
+
+pkgver() {
+  cd Nimbus4Linux
+  grep -m1 '^version' Cargo.toml | cut -d'"' -f2
+}
+
+prepare() {
+  cd Nimbus4Linux
+  cargo fetch --locked
+}
+
+build() {
+  cd Nimbus4Linux
+  cargo build --release --frozen
+}
+
+package() {
+  cd Nimbus4Linux
+
+  install -Dm755 target/release/nimbus4linux "$pkgdir/usr/bin/nimbus4linux"
+
+  install -Dm644 kernel/nimbus4linux_hid.c "$pkgdir/usr/src/$pkgname-$pkgver/nimbus4linux_hid.c"
+  install -Dm644 kernel/Makefile "$pkgdir/usr/src/$pkgname-$pkgver/Makefile"
+  install -Dm644 kernel/dkms.conf "$pkgdir/usr/src/$pkgname-$pkgver/dkms.conf"
+
+  install -Dm644 udev/99-nimbus4linux.rules "$pkgdir/usr/lib/udev/rules.d/99-nimbus4linux.rules"
+  install -Dm644 packaging/50-nimbus4linux.conf "$pkgdir/usr/lib/environment.d/50-nimbus4linux.conf"
+  install -Dm644 systemd/nimbus4linux.service "$pkgdir/usr/lib/systemd/user/nimbus4linux.service"
+
+  for size in 16 22 24 32 48 64 128 256; do
+    install -Dm644 "assets/nimbus4linux-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/nimbus4linux.png"
+  done
+}

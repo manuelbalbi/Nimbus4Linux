@@ -1,0 +1,15 @@
+post_install() {
+  # La versione deve corrispondere a pkgver/PACKAGE_VERSION di dkms.conf.
+  dkms add -m nimbus4linux -v 0.2.0 || true
+  dkms build -m nimbus4linux -v 0.2.0 || true
+  dkms install -m nimbus4linux -v 0.2.0 || true
+  echo "Nimbus4Linux: riavvia (o riconnetti il controller) per agganciare il driver."
+}
+
+post_upgrade() {
+  post_install
+}
+
+pre_remove() {
+  dkms remove -m nimbus4linux -v 0.2.0 --all || true
+}

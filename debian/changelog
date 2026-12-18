@@ -1,0 +1,5 @@
+nimbus4linux (0.2.0-1) unstable; urgency=medium
+
+  * Initial packaging: DKMS HID driver, udev rules, SDL mapping, icons.
+
+ -- Manuel Balbi <manuel.balbi@icloud.com>  Fri, 18 Dec 2026 10:00:00 +0100

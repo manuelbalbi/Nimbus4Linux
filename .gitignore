@@ -35,3 +35,8 @@ ENV/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# makepkg
+/packaging/arch/src/
+/packaging/arch/pkg/
+*.pkg.tar.*

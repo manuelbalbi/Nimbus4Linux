@@ -1,0 +1,13 @@
+kernel/nimbus4linux_hid.c usr/src/nimbus4linux-0.2.0
+kernel/Makefile usr/src/nimbus4linux-0.2.0
+kernel/dkms.conf usr/src/nimbus4linux-0.2.0
+udev/99-nimbus4linux.rules usr/lib/udev/rules.d
+packaging/50-nimbus4linux.conf usr/lib/environment.d
+assets/nimbus4linux-16.png usr/share/icons/hicolor/16x16/apps/nimbus4linux.png
+assets/nimbus4linux-22.png usr/share/icons/hicolor/22x22/apps/nimbus4linux.png
+assets/nimbus4linux-24.png usr/share/icons/hicolor/24x24/apps/nimbus4linux.png
+assets/nimbus4linux-32.png usr/share/icons/hicolor/32x32/apps/nimbus4linux.png
+assets/nimbus4linux-48.png usr/share/icons/hicolor/48x48/apps/nimbus4linux.png
+assets/nimbus4linux-64.png usr/share/icons/hicolor/64x64/apps/nimbus4linux.png
+assets/nimbus4linux-128.png usr/share/icons/hicolor/128x128/apps/nimbus4linux.png
+assets/nimbus4linux-256.png usr/share/icons/hicolor/256x256/apps/nimbus4linux.png

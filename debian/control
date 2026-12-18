@@ -1,0 +1,22 @@
+Source: nimbus4linux
+Section: kernel
+Priority: optional
+Maintainer: Manuel Balbi <manuel.balbi@icloud.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/manuelbalbi/Nimbus4Linux
+Rules-Requires-Root: no
+
+Package: nimbus4linux-dkms
+Architecture: all
+Depends: dkms, ${misc:Depends}
+Recommends: linux-headers-generic | linux-headers-amd64 | linux-headers
+Description: HID kernel driver for the SteelSeries Nimbus controller
+ Turns the SteelSeries Nimbus (MFi, Bluetooth) into a normal gamepad
+ on Linux through a small HID kernel driver distributed with DKMS.
+ The driver binds to the device (so hid-generic never creates the
+ physical input node), fixes the d-pad, menu button and right-stick
+ mappings and names the device "Steelseries Nimbus".
+ .
+ It also installs the udev rules, the SDL controller mapping and the
+ project icons.
