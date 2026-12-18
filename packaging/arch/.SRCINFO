@@ -10,7 +10,7 @@ pkgbase = nimbus4linux
 	makedepends = cargo
 	depends = dkms
 	options = !lto
-	source = git+https://github.com/manuelbalbi/Nimbus4Linux.git#branch=dkms
+	source = git+https://github.com/manuelbalbi/Nimbus4Linux.git#branch=master
 	sha256sums = SKIP
 
 pkgname = nimbus4linux

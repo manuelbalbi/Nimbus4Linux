@@ -8,7 +8,7 @@ url="https://github.com/manuelbalbi/Nimbus4Linux"
 license=(BSD-3-Clause)
 depends=(dkms)
 makedepends=(git cargo)
-source=("git+$url.git#branch=dkms")
+source=("git+$url.git#branch=master")
 sha256sums=(SKIP)
 install=$pkgname.install
 # Il C di hidapi compilato con LTO di GCC non è leggibile da lld (linker di Rust).

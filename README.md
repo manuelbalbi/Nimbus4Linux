@@ -43,7 +43,7 @@ In short: the SDL mapping fixes the **interpretation** in Steam, the driver fixe
 ## Installation
 
 ```bash
-./install.sh            # bash installer (recommended on this branch)
+./install.sh            # bash installer
 # or
 ./install.fish          # fish equivalent
 ```
@@ -140,7 +140,7 @@ kernel/
 ├── nimbus4linux_hid.c   # HID kernel driver
 ├── Makefile             # kbuild (auto LLVM detection)
 └── dkms.conf            # DKMS package
-src/bin/nimbus4linux/    # userspace daemon (fallback, no tray on this branch)
+src/bin/nimbus4linux/    # userspace daemon (fallback, no tray)
 src/bin/device-finder.rs # HID device listing utility
 packaging/50-nimbus4linux.conf  # SDL controller mapping
 udev/99-nimbus4linux.rules
@@ -154,7 +154,7 @@ docs/dkms-approach.md          # design notes
 
 - Battery level is not exposed by this controller under Linux (no HID battery field, no BlueZ battery): reading it would require reverse engineering.
 - Steam's controller UI always shows its built-in generic icon; per-device custom icons are not supported by Steam.
-- This branch is experimental: the kernel approach replaces the userspace daemon of `master`. The two must not run together.
+- The kernel approach replaces the previous userspace daemon: the two must not run together.
 - Tested with Steam on CachyOS.
 
 ## Disclaimer
