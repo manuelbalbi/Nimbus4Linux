@@ -35,6 +35,9 @@ struct Args {
     /// Stampa il layout HID decodificato e termina
     #[arg(long)]
     layout: bool,
+    /// Legge i feature report HID (es. batteria) e termina
+    #[arg(long)]
+    battery: bool,
     /// Esegui in background (daemon)
     #[arg(long)]
     daemon: bool,
@@ -65,18 +68,50 @@ fn main() -> Result<()> {
             .ok_or_else(|| anyhow!("controller Nimbus non trovato: verifica il pairing Bluetooth"))?;
         println!("Trovato: {} ({})", info.product, info.path.display());
         let raw = controller::RawHid::open(&info.path)?;
-        println!("report numerati: {}", raw.layout.numbered);
-        for field in &raw.layout.fields {
+        println!("report input numerati: {}", raw.layout.numbered);
+        for field in &raw.layout.raw_fields {
+            let report_type = match field.report_type {
+                descriptor::ReportType::Input => "input",
+                descriptor::ReportType::Output => "output",
+                descriptor::ReportType::Feature => "feature",
+            };
+            let kind = field
+                .kind
+                .map(|k| format!(" kind={k:?}"))
+                .unwrap_or_default();
+            let mut tags = Vec::new();
+            if field.is_battery() {
+                tags.push("batteria");
+            }
+            if field.is_vendor() {
+                tags.push("vendor");
+            }
+            let tags = if tags.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", tags.join(", "))
+            };
             println!(
-                "{:<6} usage=0x{:02x} offset={:<3} size={} logical={}..{}",
-                format!("{:?}", field.kind),
-                field.usage,
+                "{report_type:<7} id={:<3} offset={:<4} size={:<3} usage={:04x}:{:04x} logical={}..{}{kind}{tags}",
+                field.report_id,
                 field.bit_offset,
                 field.bit_size,
+                field.usage_page,
+                field.usage,
                 field.logical_min,
                 field.logical_max
             );
         }
+        return Ok(());
+    }
+
+    if args.battery {
+        let info = controller::find_nimbus()?
+            .ok_or_else(|| anyhow!("controller Nimbus non trovato: verifica il pairing Bluetooth"))?;
+        println!("Trovato: {} ({})", info.product, info.path.display());
+        let raw = controller::RawHid::open(&info.path)?;
+        println!("report input numerati: {}", raw.layout.numbered);
+        raw.dump_feature_reports()?;
         return Ok(());
     }
 

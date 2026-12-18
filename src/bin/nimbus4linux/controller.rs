@@ -7,7 +7,9 @@ use std::io::Read;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
-use crate::descriptor::{field_value, parse_descriptor, FieldKind, ReportLayout};
+use crate::descriptor::{
+    extract_value, field_value, parse_descriptor, FieldKind, RawField, ReportLayout, ReportType,
+};
 
 /// Kernel struct for HIDIOCGRDESC.
 #[repr(C)]
@@ -18,6 +20,17 @@ struct HidrawReportDescriptor {
 
 nix::ioctl_read!(hidraw_get_report_descriptor_size, b'H', 0x01, libc::c_int);
 nix::ioctl_read!(hidraw_get_report_descriptor, b'H', 0x02, HidrawReportDescriptor);
+
+/// Buffer per HIDIOCGFEATURE(len): il primo byte è il report ID.
+#[repr(C)]
+struct HidrawFeatureReport {
+    value: [u8; 256],
+}
+
+nix::ioctl_readwrite!(hidraw_get_feature_report, b'H', 0x07, HidrawFeatureReport);
+
+/// ID massimo provato quando il descriptor non dichiara feature report.
+const FEATURE_PROBE_MAX: u8 = 15;
 
 #[derive(Debug, Clone)]
 pub struct DeviceInfo {
@@ -94,6 +107,107 @@ impl RawHid {
     /// Blocking read of one input report (report id included when numbered).
     pub fn read_report(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         self.file.read(buf)
+    }
+
+    /// Legge un feature report dal device (il primo byte del buffer è l'ID).
+    fn read_feature_report(&self, id: u8) -> nix::Result<(usize, HidrawFeatureReport)> {
+        let mut report = HidrawFeatureReport { value: [0u8; 256] };
+        report.value[0] = id;
+        let n = unsafe { hidraw_get_feature_report(self.file.as_raw_fd(), &mut report) }?;
+        let n = (n as usize).min(report.value.len());
+        Ok((n, report))
+    }
+
+    /// Legge i feature report dichiarati dal descriptor e ne decodifica i campi.
+    /// Prova anche gli ID non dichiarati (read-only) per scovare report nascosti.
+    pub fn dump_feature_reports(&self) -> Result<()> {
+        let mut ids: Vec<u8> = self
+            .layout
+            .raw_fields
+            .iter()
+            .filter(|f| f.report_type == ReportType::Feature)
+            .map(|f| f.report_id)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+
+        if ids.is_empty() {
+            println!("Nessun feature report dichiarato nel descriptor HID.");
+        }
+
+        for &id in &ids {
+            let fields: Vec<&RawField> = self
+                .layout
+                .raw_fields
+                .iter()
+                .filter(|f| f.report_type == ReportType::Feature && f.report_id == id)
+                .collect();
+            let max_bits = fields
+                .iter()
+                .map(|f| f.bit_offset + f.bit_size)
+                .max()
+                .unwrap_or(0);
+            let expected = (max_bits as usize).div_ceil(8).max(1);
+
+            match self.read_feature_report(id) {
+                Ok((n, report)) => {
+                    println!(
+                        "feature report id={id} ({expected} byte attesi, {n} letti): {:02x?}",
+                        &report.value[..n]
+                    );
+                    // Per i report numerati il primo byte è il report ID.
+                    let payload = if id != 0 && n > 0 {
+                        &report.value[1..n]
+                    } else {
+                        &report.value[..n]
+                    };
+                    for field in fields {
+                        let value = extract_value(
+                            payload,
+                            field.bit_offset,
+                            field.bit_size,
+                            field.logical_min < 0,
+                        );
+                        let mut tags = Vec::new();
+                        if field.is_battery() {
+                            tags.push("batteria");
+                        }
+                        if field.is_vendor() {
+                            tags.push("vendor");
+                        }
+                        println!(
+                            "    usage={:04x}:{:04x} offset={} size={} valore={} logical={}..{} [{}]",
+                            field.usage_page,
+                            field.usage,
+                            field.bit_offset,
+                            field.bit_size,
+                            value,
+                            field.logical_min,
+                            field.logical_max,
+                            tags.join(", ")
+                        );
+                    }
+                }
+                Err(e) => println!("feature report id={id}: errore ({e})"),
+            }
+        }
+
+        println!("Provo feature report non dichiarati (id 0..={FEATURE_PROBE_MAX}):");
+        let mut found = false;
+        for id in 0..=FEATURE_PROBE_MAX {
+            if ids.contains(&id) {
+                continue;
+            }
+            if let Ok((n, report)) = self.read_feature_report(id) {
+                found = true;
+                println!("feature report id={id}: {n} byte: {:02x?}", &report.value[..n]);
+            }
+        }
+        if !found {
+            println!("  nessuna risposta");
+        }
+
+        Ok(())
     }
 }
 
@@ -279,6 +393,7 @@ mod tests {
     fn maps_button_axis_and_hat() {
         let layout = ReportLayout {
             numbered: false,
+            raw_fields: Vec::new(),
             fields: vec![
                 InputField {
                     report_id: 0,
@@ -357,6 +472,7 @@ mod tests {
         };
         let layout = ReportLayout {
             numbered: false,
+            raw_fields: Vec::new(),
             fields: vec![dpad(0x90), dpad(0x92), dpad(0x91), dpad(0x93)],
         };
 
@@ -383,7 +499,7 @@ mod tests {
         };
         assert_eq!((hat(ABS_HAT0X), hat(ABS_HAT0Y)), (0, 0));
 
-        // The real Nimbus sends 17-byte reports (one trailing vendor byte):
+        // The real Nimbus sends 17-byte reports (7 bits of trailing padding):
         // it must be ignored, fields still decoded from the first bytes.
         let events = map_report(&layout, &[255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         let hat = |code: u16| {
@@ -400,6 +516,7 @@ mod tests {
     fn maps_home_button_and_inverts_y_axis() {
         let layout = ReportLayout {
             numbered: false,
+            raw_fields: Vec::new(),
             fields: vec![
                 InputField {
                     report_id: 0,
@@ -443,6 +560,7 @@ mod tests {
     fn right_stick_axes_are_rx_ry() {
         let layout = ReportLayout {
             numbered: false,
+            raw_fields: Vec::new(),
             fields: vec![
                 InputField {
                     report_id: 0,

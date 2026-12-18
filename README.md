@@ -158,7 +158,7 @@ docs/dkms-approach.md          # design notes
 
 ## Notes and limitations
 
-- Battery level is not exposed by this controller under Linux (no HID battery field, no BlueZ battery): reading it would require reverse engineering.
+- Battery level is not exposed by this controller under Linux (no HID battery field, no BlueZ battery): reading it would require reverse engineering. The `--layout` and `--battery` options dump the HID descriptor and the feature reports, to check whether the controller exposes it.
 - Steam's controller UI always shows its built-in generic icon; per-device custom icons are not supported by Steam.
 - The kernel approach replaces the previous userspace daemon: the two must not run together.
 - Tested with Steam on CachyOS.

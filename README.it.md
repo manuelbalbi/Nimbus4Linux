@@ -158,7 +158,7 @@ docs/dkms-approach.md          # note di design
 
 ## Note e limiti
 
-- La batteria non è esposta da questo controller su Linux (nessun campo HID, nessuna batteria BlueZ): leggerla richiederebbe reverse engineering.
+- La batteria non è esposta da questo controller su Linux (nessun campo HID, nessuna batteria BlueZ): leggerla richiederebbe reverse engineering. Le opzioni `--layout` e `--battery` mostrano il report descriptor HID e i feature report, per verificare se il controller la espone.
 - L'interfaccia controller di Steam mostra sempre la sua icona generica: Steam non supporta icone personalizzate per device.
 - L'approccio kernel sostituisce il vecchio daemon userspace: i due non devono girare insieme.
 - Testato con Steam su CachyOS.

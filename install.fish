@@ -74,12 +74,16 @@ function install_all
     sudo install -m644 $project_dir/kernel/nimbus4linux_hid.c $src_dir/
     sudo install -m644 $project_dir/kernel/Makefile $src_dir/
     sudo install -m644 $project_dir/kernel/dkms.conf $src_dir/
-    # Ricrea il pacchetto DKMS per evitare build stantie.
-    sudo dkms remove -m $pkg -v $pkg_version --all 2>/dev/null
-    or true
+    # Rimuove tutte le versioni DKMS del pacchetto: il modulo installato ha un
+    # nome non versionato, quindi una versione vecchia blocca la nuova.
+    for old_version in (sudo dkms status 2>/dev/null | sed -n "s#^$pkg/\([^,]*\),.*#\1#p" | sort -u)
+        sudo dkms remove -m $pkg -v $old_version --all 2>/dev/null
+        or true
+    end
     sudo dkms add -m $pkg -v $pkg_version
     or exit 1
     sudo dkms install -m $pkg -v $pkg_version
+    or sudo dkms install -m $pkg -v $pkg_version --force
     or exit 1
 
     echo
