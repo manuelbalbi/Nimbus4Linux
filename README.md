@@ -19,6 +19,19 @@ The Nimbus, launched in 2015, was designed as an MFi device and is therefore onl
 4. **SDL mapping** – The installer also writes `~/.config/environment.d/50-nimbus4linux.conf` with `SDL_GAMECONTROLLERCONFIG`, so bundled SDLs (e.g. Steam) use the d-pad as a proper hat.
 5. **Icons** – The installer registers the project icons in the freedesktop `hicolor` theme.
 
+## Why a kernel driver (and not just the SDL mapping)?
+
+The SDL mapping alone already fixes the layout for SDL-based applications such as Steam: it can reorder buttons and axes (`a:b0`, `rightx:a2`, `dpup:h0.1`), invert an axis (`lefty:a1~`) and remap the menu button by index. For Steam/SDL apps, the DKMS driver is therefore not strictly required.
+
+The kernel driver stays because it fixes the **device**, not just the interpretation:
+
+1. **Non-SDL consumers** – RetroArch (udev driver), Godot, emulators and native Linux games that read evdev directly never see the SDL mapping: for them only the evdev layout of the device matters.
+2. **No environment dependency** – `SDL_GAMECONTROLLERCONFIG` only works if the app inherits it (flatpaks, other users, remote sessions may not).
+3. **One canonical device** – With the driver there is no physical "Nimbus" plus a virtual device: a single input device with clean capabilities (hat range -1..1, RX/RY for the right stick) and a proper name.
+4. **HID-level correctness** – The driver owns the HID device, so `hid-generic` never binds and no grab/hiding tricks are needed.
+
+In short: the SDL mapping fixes the **interpretation** in Steam, the driver fixes the **device** for everyone.
+
 ## Requirements
 
 - Linux kernel headers for the running kernel (`/lib/modules/$(uname -r)/build`)
