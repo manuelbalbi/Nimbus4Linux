@@ -1,4 +1,4 @@
-<img src="assets/Nimbus.png" width="96" alt="Nimbus4Linux">
+<img src="assets/Tux_Nimbus.png" width="96" alt="Nimbus4Linux">
 
 # Nimbus4Linux
 
@@ -174,3 +174,9 @@ La versione attuale è la **0.2.1**: è un progetto in sviluppo, quindi comporta
 BSD-3-Clause - vedi il file [LICENSE](LICENSE).
 
 Copyright (c) 2026, Manuel Balbi. Tutti i diritti riservati.
+
+## Crediti, ambito della licenza BSD-3-Clause e marchi
+
+Il logo del progetto (Tux con un game controller stilizzato) è stato generato con Google Gemini a partire da precedenti iterazioni visive e da immagini di riferimento fornite dall'utente.
+
+Il codice sorgente è distribuito con licenza BSD 3-Clause; nulla in tale licenza o in questo avviso concede diritti sui marchi o autorizza l'uso di nomi o marchi di terzi per suggerire approvazione. Questo progetto è indipendente e non ufficiale, e non è affiliato, approvato o sponsorizzato da SteelSeries, dalla Linux Foundation o dai creatori di Tux. SteelSeries e i relativi marchi sono di proprietà dei rispettivi titolari.
