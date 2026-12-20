@@ -198,6 +198,8 @@ Questo progetto è stato creato con **OpenCode** usando il modello **SubQ Savant
 
 La versione attuale è la **0.2.3**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
 
+"MFi" è un marchio di Apple Inc.
+
 ## Licenza
 
 BSD-3-Clause - vedi il file [LICENSE](LICENSE).

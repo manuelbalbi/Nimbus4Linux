@@ -25,6 +25,43 @@ usage() {
     sed -n '2,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
+check_dependencies() {
+    local missing=()
+    command -v dkms >/dev/null 2>&1 || missing+=("dkms")
+    command -v cargo >/dev/null 2>&1 || missing+=("cargo")
+    command -v git >/dev/null 2>&1 || missing+=("git")
+    [ -d "/lib/modules/$(uname -r)/build" ] || missing+=("header del kernel")
+
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "==> Dipendenze presenti"
+        return 0
+    fi
+
+    echo "==> Dipendenze mancanti: ${missing[*]}"
+
+    if command -v pacman >/dev/null 2>&1; then
+        echo "    Installo con pacman (serve sudo)..."
+        sudo pacman -S --needed dkms cargo git
+        if [ ! -d "/lib/modules/$(uname -r)/build" ]; then
+            echo "    Header del kernel mancanti: installa il pacchetto *-headers del tuo kernel (es. linux-headers, linux-cachyos-headers)."
+            sudo pacman -S --needed linux-headers || true
+        fi
+    elif command -v apt-get >/dev/null 2>&1; then
+        echo "    Installo con apt (serve sudo)..."
+        sudo apt-get update
+        sudo apt-get install -y dkms git cargo build-essential "linux-headers-$(uname -r)"
+    else
+        echo "Errore: installa manualmente dkms, cargo, git e gli header del kernel." >&2
+        return 1
+    fi
+
+    if ! command -v dkms >/dev/null 2>&1; then
+        echo "Errore: dkms non disponibile dopo l'installazione." >&2
+        return 1
+    fi
+    return 0
+}
+
 uninstall() {
     echo "==> Rimuovo i servizi utente"
     if systemctl --user show-environment >/dev/null 2>&1; then
@@ -64,6 +101,7 @@ uninstall() {
 }
 
 install_all() {
+    check_dependencies
     echo "==> Build degli eseguibili utente"
     cargo build --release --manifest-path "$PROJECT_DIR/Cargo.toml"
 

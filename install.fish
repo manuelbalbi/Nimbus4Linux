@@ -23,6 +23,45 @@ function usage
     sed -n '2,6p' $project_dir/install.fish | sed 's/^# \{0,1\}//'
 end
 
+function check_dependencies
+    set -l missing
+    command -q dkms; or set -a missing dkms
+    command -q cargo; or set -a missing cargo
+    command -q git; or set -a missing git
+    test -d /lib/modules/(uname -r)/build; or set -a missing "header del kernel"
+
+    if test (count $missing) -eq 0
+        echo "==> Dipendenze presenti"
+        return 0
+    end
+
+    echo "==> Dipendenze mancanti: $missing"
+
+    if command -q pacman
+        echo "    Installo con pacman (serve sudo)..."
+        sudo pacman -S --needed dkms cargo git
+        or exit 1
+        if not test -d /lib/modules/(uname -r)/build
+            echo "    Header del kernel mancanti: installa il pacchetto *-headers del tuo kernel (es. linux-headers, linux-cachyos-headers)."
+            sudo pacman -S --needed linux-headers
+            or true
+        end
+    else if command -q apt-get
+        echo "    Installo con apt (serve sudo)..."
+        sudo apt-get update
+        sudo apt-get install -y dkms git cargo build-essential "linux-headers-"(uname -r)
+    else
+        echo "Errore: installa manualmente dkms, cargo, git e gli header del kernel." >&2
+        return 1
+    end
+
+    if not command -q dkms
+        echo "Errore: dkms non disponibile dopo l'installazione." >&2
+        return 1
+    end
+    return 0
+end
+
 function uninstall
     echo "==> Rimuovo i servizi utente"
     if systemctl --user show-environment >/dev/null 2>&1
@@ -67,6 +106,8 @@ function uninstall
 end
 
 function install_all
+    check_dependencies
+    or exit 1
     echo "==> Build degli eseguibili utente"
     cargo build --release --manifest-path $project_dir/Cargo.toml
     or exit 1
