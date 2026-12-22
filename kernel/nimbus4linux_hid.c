@@ -42,8 +42,14 @@ static int nimbus_input_mapping(struct hid_device *hdev, struct hid_input *hi,
 		unsigned int button = usage->hid & HID_USAGE;
 		static const unsigned int map[] = {
 			BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST,
-			BTN_TL, BTN_TR, BTN_TL2, BTN_TR2,
+			BTN_TL, BTN_TR,
 		};
+
+		/* L2/R2 as real analog triggers (XInput Z/Rz). */
+		if (button == 7)
+			return nimbus_map(hi, usage, bit, max, EV_ABS, ABS_Z);
+		if (button == 8)
+			return nimbus_map(hi, usage, bit, max, EV_ABS, ABS_RZ);
 
 		if (button >= 1 && button <= ARRAY_SIZE(map))
 			return nimbus_map(hi, usage, bit, max, EV_KEY,
@@ -88,6 +94,15 @@ static int nimbus_input_configured(struct hid_device *hdev,
 	/* The d-pad fields are declared 0..255 but we report -1..1. */
 	input_set_abs_params(hi->input, ABS_HAT0X, -1, 1, 0, 0);
 	input_set_abs_params(hi->input, ABS_HAT0Y, -1, 1, 0, 0);
+	/*
+	 * Profilo "pad Xbox": Wine (Proton) classifica un device come gamepad
+	 * XInput solo se ha 6 assi e almeno 10 pulsanti. Questi tasti extra
+	 * non vengono mai emessi, ma completano il profilo atteso dai giochi.
+	 */
+	input_set_capability(hi->input, EV_KEY, BTN_SELECT);
+	input_set_capability(hi->input, EV_KEY, BTN_MODE);
+	input_set_capability(hi->input, EV_KEY, BTN_THUMBL);
+	input_set_capability(hi->input, EV_KEY, BTN_THUMBR);
 	nd->input = hi->input;
 	return 0;
 }

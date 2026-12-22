@@ -160,8 +160,8 @@ Verified on a real Nimbus:
 | Y | Button 4 | BTN_WEST |
 | L1 | Button 5 | BTN_TL |
 | R1 | Button 6 | BTN_TR |
-| L2 | Button 7 | BTN_TL2 |
-| R2 | Button 8 | BTN_TR2 |
+| L2 | Button 7 | ABS_Z |
+| R2 | Button 8 | ABS_RZ |
 | menu | Consumer AC Home (0x223) | BTN_START |
 | left stick | X, Y | ABS_X, ABS_Y |
 | right stick | Z, Rz | ABS_RX, ABS_RY |
