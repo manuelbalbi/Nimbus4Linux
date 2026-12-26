@@ -146,6 +146,7 @@ Su Steam il controller appare come `Steelseries Nimbus` ed è utilizzabile subit
   sudo reboot
   ```
 - **Steam non vede il d-pad**: azzera il layout del controller in Steam e assicurati che il file di mapping SDL sia installato (serve un re-login per `environment.d`).
+- **Il Nimbus non risponde in gioco con un secondo controller collegato**: Steam/Proton assegna gli slot in ordine di connessione; il DualSense via USB può prendere lo slot 0 (player 1) e il Nimbus lo slot 1 (player 2). Molti giochi single-player (es. Slime Rancher) leggono solo lo slot 0. Scollega l'altro controller, oppure prova a riordinare i controller in Steam (Big Picture → Impostazioni → Controller → Riordina controller) portando il Nimbus in prima posizione.
 
 ## Mappatura del controller Nimbus
 
