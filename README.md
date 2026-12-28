@@ -140,9 +140,9 @@ In Steam the controller appears as `Steelseries Nimbus` and is usable out of the
   ```
 - **Code changes are not applied**: DKMS can reuse a stale build tree. Always remove and re-add the package (`install.sh` does this), or:
   ```bash
-  sudo dkms remove -m nimbus4linux -v 0.2.3 --all
-  sudo dkms add -m nimbus4linux -v 0.2.3
-  sudo dkms install -m nimbus4linux -v 0.2.3
+  sudo dkms remove -m nimbus4linux -v 0.2.4 --all
+  sudo dkms add -m nimbus4linux -v 0.2.4
+  sudo dkms install -m nimbus4linux -v 0.2.4
   sudo reboot
   ```
 - **Steam does not see the d-pad**: reset the controller layout in Steam, and make sure the SDL mapping file is installed (re-login required for `environment.d`).
@@ -197,7 +197,9 @@ docs/dkms-approach.md          # design notes
 
 This project was created with **OpenCode** using the **SubQ Savant 1.4 Free** model, and was tested with Steam on CachyOS.
 
-The current version is **0.2.3**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
+Version **0.2.4** is a maintenance revision prepared by an AI coding assistant (Qwen) at the author's request: it applies the fixes that came out of a code review (HID descriptor long-item parsing, fatal-error handling in the userspace daemon, systemd restart limits, tray warning spam) while keeping all previous credits, authorship and references unchanged.
+
+The current version is **0.2.4**: this is a project in development, so behavior and mappings may change. The software is provided "as is", without warranty of any kind (see License).
 
 "MFi" is a trademark of Apple Inc.
 

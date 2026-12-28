@@ -2,7 +2,7 @@
 
 Name:           nimbus4linux
 # Deve corrispondere a Cargo.toml e kernel/dkms.conf.
-Version:        0.2.3
+Version:        0.2.4
 Release:        1%{?dist}
 Summary:        HID kernel driver for the SteelSeries Nimbus controller
 License:        BSD-3-Clause
@@ -61,6 +61,11 @@ fi
 /usr/share/icons/hicolor/*/apps/nimbus4linux.png
 
 %changelog
+* Mon Dec 28 2026 Manuel Balbi <manuel.balbi@icloud.com> - 0.2.4-1
+- Revisione con assistenza AI su richiesta dell'autore: fix parser descriptor
+  (long item), errori fatali nel loop HID, limiti restart systemd, pid file
+  fuori da /tmp, warning tray una sola volta.
+
 * Fri Dec 18 2026 Manuel Balbi <manuel.balbi@icloud.com> - 0.2.3-1
 - USB Nimbus nascosto dal driver e tray icon.
 

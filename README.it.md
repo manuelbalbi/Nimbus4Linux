@@ -140,9 +140,9 @@ Su Steam il controller appare come `Steelseries Nimbus` ed è utilizzabile subit
   ```
 - **Le modifiche al codice non vengono applicate**: DKMS può riusare un albero di build stantio. Rimuovi e ri-aggiungi sempre il pacchetto (`install.sh` lo fa), oppure:
   ```bash
-  sudo dkms remove -m nimbus4linux -v 0.2.3 --all
-  sudo dkms add -m nimbus4linux -v 0.2.3
-  sudo dkms install -m nimbus4linux -v 0.2.3
+  sudo dkms remove -m nimbus4linux -v 0.2.4 --all
+  sudo dkms add -m nimbus4linux -v 0.2.4
+  sudo dkms install -m nimbus4linux -v 0.2.4
   sudo reboot
   ```
 - **Steam non vede il d-pad**: azzera il layout del controller in Steam e assicurati che il file di mapping SDL sia installato (serve un re-login per `environment.d`).
@@ -197,7 +197,9 @@ docs/dkms-approach.md          # note di design
 
 Questo progetto è stato creato con **OpenCode** usando il modello **SubQ Savant 1.4 Free**, ed è stato testato con Steam su CachyOS.
 
-La versione attuale è la **0.2.3**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
+La versione **0.2.4** è una revisione di manutenzione preparata da un assistente AI (Qwen) su richiesta dell'autore: applica le correzioni emerse dalla revisione del codice (parser dei long item nel descriptor HID, gestione degli errori fatali nel daemon userspace, limiti di riavvio della unit systemd, spam dei warning del tray), mantenendo invariati i crediti, l'autorevolezza e i riferimenti precedenti.
+
+La versione attuale è la **0.2.4**: è un progetto in sviluppo, quindi comportamento e mappature possono cambiare. Il software è fornito "così com'è" senza garanzie di alcun tipo (vedi Licenza).
 
 "MFi" è un marchio di Apple Inc.
 

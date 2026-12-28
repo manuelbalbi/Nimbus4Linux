@@ -83,11 +83,11 @@ Installazione rapida (bash, consigliata):
 Oppure a mano via DKMS (versione del modulo == versione del progetto):
 
 ```bash
-sudo mkdir -p /usr/src/nimbus4linux-0.2.3
-sudo cp -r kernel/* /usr/src/nimbus4linux-0.2.3/
-sudo dkms add nimbus4linux/0.2.3
-sudo dkms build nimbus4linux/0.2.3
-sudo dkms install nimbus4linux/0.2.3
+sudo mkdir -p /usr/src/nimbus4linux-0.2.4
+sudo cp -r kernel/* /usr/src/nimbus4linux-0.2.4/
+sudo dkms add nimbus4linux/0.2.4
+sudo dkms build nimbus4linux/0.2.4
+sudo dkms install nimbus4linux/0.2.4
 sudo modprobe nimbus4linux_hid
 ```
 

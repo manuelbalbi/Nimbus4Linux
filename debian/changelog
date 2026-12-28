@@ -1,3 +1,13 @@
+nimbus4linux (0.2.4-1) unstable; urgency=medium
+
+  * Revisione 0.2.4 preparata con l'assistenza di un agente AI su richiesta
+    dell'autore (crediti precedenti invariati): correzioni del parser del
+    descriptor HID (long item), gestione degli errori fatali nel loop del
+    daemon userspace, limiti di riavvio della unit systemd, pid file del
+    daemon fuori da /tmp e warning del tray stampato una sola volta.
+
+ -- Manuel Balbi <manuel.balbi@icloud.com>  Mon, 28 Dec 2026 20:39:19 +0100
+
 nimbus4linux (0.2.3-1) unstable; urgency=medium
 
   * USB Nimbus nascosto dal driver e tray icon.
