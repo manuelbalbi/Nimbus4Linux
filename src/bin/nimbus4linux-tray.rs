@@ -283,6 +283,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut handle: Option<ksni::Handle<NimbusTray>> = None;
     let mut last = initial;
     let mut tick = tokio::time::interval(Duration::from_secs(2));
+    // Warning per il fallimento dello spawn del tray: stampato una sola volta
+    // per connessione, altrimenti senza host StatusNotifier si ripete ogni 2 s.
+    let mut tray_warned = false;
 
     loop {
         tick.tick().await;
@@ -297,13 +300,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .spawn()
             .await
             {
-                Ok(new_handle) => handle = Some(new_handle),
-                Err(e) => eprintln!("tray non disponibile: {e}"),
+                Ok(new_handle) => {
+                    handle = Some(new_handle);
+                    tray_warned = false;
+                }
+                Err(e) => {
+                    // Una sola stampa per connessione: senza host StatusNotifier
+                    // il loop riprova ogni 2 s e il log si riempirebbe.
+                    if !tray_warned {
+                        eprintln!("tray non disponibile (nessun host StatusNotifier?): {e}");
+                        tray_warned = true;
+                    }
+                }
             }
         } else if !connected {
             if let Some(old) = handle.take() {
                 old.shutdown().await;
             }
+            tray_warned = false;
         } else if current != last {
             if let Some(handle) = &handle {
                 let _ = handle.update(|_| {}).await;

@@ -14,7 +14,6 @@ mod virtual_device;
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::thread;
-use std::time::Duration;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -124,7 +123,11 @@ fn main() -> Result<()> {
 }
 
 fn daemonize() -> Result<()> {
-    let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
+    // Il pid file va in una directory dell'utente (XDG_RUNTIME_DIR o
+    // ~/.cache): /tmp è condiviso e il percorso sarebbe prevedibile.
+    let runtime_dir = std::env::var("XDG_RUNTIME_DIR")
+        .or_else(|_| std::env::var("HOME").map(|home| format!("{home}/.cache")))
+        .context("né XDG_RUNTIME_DIR né HOME impostati: impossibile creare il pid file")?;
     let pid_file = format!("{runtime_dir}/nimbus4linux.pid");
 
     daemonize::Daemonize::new()
@@ -168,16 +171,41 @@ async fn run(args: Args) -> Result<()> {
 
     // 5) HID reader thread: reads hidraw and writes to uinput.
     let dump = args.dump;
-    thread::Builder::new()
+    let handle = thread::Builder::new()
         .name("nimbus-hid".into())
         .spawn(move || hid_loop(raw, virt, dump))
         .context("impossibile avviare il thread HID")?;
 
-    // 6) Wait for termination signals.
+    // 6) Wait for termination signals, or for the HID thread to end on its
+    //    own: on a fatal error (e.g. the controller got disconnected) the
+    //    thread exits with an error, so the process exits non-zero and a
+    //    supervisor (systemd) can restart it and rediscover the device.
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let hid_thread = tokio::task::spawn_blocking(move || -> Result<(), String> {
+        match handle.join() {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(format!("il thread HID è terminato con errore: {e:#}")),
+            Err(payload) => {
+                // Il thread è morto per panic: il payload è il valore panickato.
+                let detail = payload
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("nessun dettaglio");
+                Err(format!("il thread HID è terminato con panic: {detail}"))
+            }
+        }
+    });
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {},
         _ = sigterm.recv() => {},
+        res = hid_thread => {
+            match res {
+                Ok(Ok(())) => {}
+                Ok(Err(msg)) => return Err(anyhow!("il thread HID è terminato con errore: {msg}")),
+                Err(e) => return Err(anyhow!("impossibile attendere il thread HID: {e}")),
+            }
+        }
     }
 
     println!("Nimbus4Linux terminato");
@@ -185,11 +213,15 @@ async fn run(args: Args) -> Result<()> {
 }
 
 /// Blocking loop: hidraw -> decode -> uinput.
+///
+/// Returns `Err` on an unrecoverable read error (e.g. the controller got
+/// disconnected): the process must then exit non-zero so that a supervisor
+/// (systemd, `Restart=on-failure`) can restart it and rediscover the device.
 fn hid_loop(
     mut raw: controller::RawHid,
     mut virt: virtual_device::VirtualController,
     dump: bool,
-) {
+) -> Result<()> {
     let mut buf = [0u8; 1024];
 
     loop {
@@ -210,8 +242,9 @@ fn hid_loop(
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
             Err(e) => {
-                eprintln!("errore lettura hidraw: {e}");
-                thread::sleep(Duration::from_millis(500));
+                return Err(e).context(
+                    "lettura hidraw fallita in modo irrecoverabile (controller disconnesso?)",
+                );
             }
         }
     }

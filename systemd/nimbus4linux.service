@@ -5,6 +5,11 @@
 Description=Nimbus4Linux - controller virtuale per il pad Nimbus
 Documentation=https://github.com/manuelbalbi/Nimbus4Linux
 After=bluetooth.target
+# Se il controller è spento il daemon esce subito: senza questi limiti
+# systemd riavvia ogni 3 s all'infinito. Dopo 5 tentativi in 5 minuti il
+# servizio resta in stato "failed" e va riavviato a mano con il pad collegato.
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple

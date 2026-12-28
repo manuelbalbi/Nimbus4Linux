@@ -122,13 +122,18 @@ pub fn parse_descriptor(data: &[u8]) -> ReportLayout {
         let prefix = data[i];
         i += 1;
 
-        // Long item (rare, only used by vendor specific data).
+        // Long item (rare, only used by vendor specific data): prefix,
+        // then a length byte, then `size` payload bytes. `i` points at the
+        // length byte, so the next item starts at i + 1 + size.
         if prefix == 0xFE {
-            if i + 1 >= data.len() {
+            if i >= data.len() {
                 break;
             }
             let size = data[i] as usize;
-            i += 2 + size;
+            if size > data.len() - i - 1 {
+                break;
+            }
+            i += 1 + size;
             continue;
         }
 
